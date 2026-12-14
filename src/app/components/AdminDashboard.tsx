@@ -18,6 +18,7 @@ import { MotionManager } from "./MotionManager";
 import { MockupManager } from "./admin/MockupManager";
 import { CaseStudyManager } from "./admin/CaseStudyManager";
 import { CVUploader } from "./admin/CVUploader";
+import { TumblrImport } from "./admin/TumblrImport";
 import { toast } from "sonner";
 
 interface AdminDashboardProps {
@@ -30,7 +31,7 @@ interface AdminDashboardProps {
   onUpdatePageSettings: (settings: PageSettings) => void;
 }
 
-type TabType = "projects" | "settings";
+type TabType = "projects" | "settings" | "import";
 
 export function AdminDashboard({
   projects,
@@ -277,7 +278,25 @@ export function AdminDashboard({
           >
             Page Settings
           </button>
+          <button
+            onClick={() => handleTabChange("import")}
+            className={`px-8 py-4 border-b-4 transition-all ${
+              activeTab === "import"
+                ? "border-black text-black bg-gray-50 font-semibold"
+                : "border-transparent text-gray-500 hover:text-black hover:bg-gray-50"
+            }`}
+            style={{
+              fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
+              fontSize: '16px',
+              fontWeight: activeTab === "import" ? 600 : 400,
+              letterSpacing: '-0.01em'
+            }}
+          >
+            Import old site
+          </button>
         </div>
+
+        {activeTab === "import" && <TumblrImport projects={projects} />}
 
         {/* Projects Tab */}
         {activeTab === "projects" && (
