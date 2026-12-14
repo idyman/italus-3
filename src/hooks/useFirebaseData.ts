@@ -55,6 +55,7 @@ function transformProject(docData: any, docId: string): Project {
     motion: docData.motion || [],
     mockups: docData.mockups || [],
     caseStudy: docData.caseStudy || undefined,
+    importedFrom: docData.importedFrom || undefined,
   };
 }
 

@@ -101,6 +101,7 @@ export interface Project {
   motion?: MotionItem[]; // Optional motion section
   mockups?: MockupItem[]; // Optional mockup section
   caseStudy?: CaseStudy; // Optional case study section
+  importedFrom?: string; // URL of the old Tumblr post this project was imported from
 }
 
 export interface CVPersonalInfo {
