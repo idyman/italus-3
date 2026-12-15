@@ -4,8 +4,8 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "build": "vite build",
-    "build:firebase": "vite build --minify esbuild",
+    "build": "node scripts/sync-tumblr.mjs && vite build",
+    "build:firebase": "node scripts/sync-tumblr.mjs && vite build --minify esbuild",
     "dev": "vite"
   },
   "dependencies": {
