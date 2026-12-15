@@ -2,7 +2,9 @@ const MAX_LOGO_DATA_URL_LENGTH = 8 * 1024 * 1024;
 const SUPPORTED_LOGO_DATA_URL = /^data:image\/(png|jpe?g|webp);base64,/i;
 const FIREBASE_WEB_API_KEY = "AIzaSyC18nk8B1UlH2rWbhNtenceNnJooE-FIiA";
 const DEFAULT_ADMIN_EMAIL = "itamardesign@gmail.com";
-const DEFAULT_OPENAI_MODEL = "gpt-5-mini";
+// gpt-5-mini was shut down on 2026-12-11; OpenAI's listed replacement comes first.
+// If OpenAI retires a model again, the next one in the list is tried automatically.
+const DEFAULT_OPENAI_MODELS = ["gpt-6.1-terra", "gpt-6-luna"];
 
 const SYSTEM_PROMPT =
   "You are a senior brand strategist, creative director, visual identity analyst, and portfolio copywriter. Analyze the uploaded logo, infer the likely client name, industry, project type, brand tone, and applications, then generate a professional brand case study and industry relevant mockup plan. The output must be valid JSON only. Do not include markdown. Do not invent measurable business results. Write with confidence, clarity, and premium design language. Avoid clichés. Choose mockups that make real business sense for the inferred or supplied client industry.";
@@ -156,6 +158,12 @@ export async function verifyAdminToken(idToken, options = {}) {
   }
 }
 
+// True when OpenAI rejects the model itself (retired, renamed or not available to this key)
+export function isModelUnavailable(status, body) {
+  const message = `${body?.error?.code || ""} ${body?.error?.message || ""}`;
+  return (status === 400 || status === 404 || status === 403) && /model|deprecat|decommission|does not exist/i.test(message);
+}
+
 async function readJsonResponse(response) {
   const text = await response.text();
   if (!text) return null;
@@ -246,14 +254,18 @@ Requirements:
 - Keep the writing specific, polished, and ready for a senior designer's portfolio.
 - Avoid generic design buzzwords and inflated claims.`;
 
-  const openAIResponse = await fetch("https://api.openai.com/v1/responses", {
+  const models = [...new Set([options.model || process.env.OPENAI_MODEL, ...DEFAULT_OPENAI_MODELS].filter(Boolean))];
+  let openAIResponse;
+  let responseBody;
+  for (const model of models) {
+  openAIResponse = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: options.model || process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL,
+      model,
       instructions: SYSTEM_PROMPT,
       input: [
         {
@@ -276,7 +288,10 @@ Requirements:
     }),
   });
 
-  const responseBody = await readJsonResponse(openAIResponse);
+  responseBody = await readJsonResponse(openAIResponse);
+  if (openAIResponse.ok || !isModelUnavailable(openAIResponse.status, responseBody)) break;
+  console.warn(`OpenAI model ${model} unavailable, trying the next one.`);
+  }
   if (!openAIResponse.ok) {
     throw createOpenAIError(responseBody, "OpenAI could not generate the case study.", openAIResponse.status);
   }

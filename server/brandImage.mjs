@@ -1,4 +1,4 @@
-import { verifyAdminToken } from "./brandCaseStudy.mjs";
+import { isModelUnavailable, verifyAdminToken } from "./brandCaseStudy.mjs";
 
 const ALLOWED_FORMATS = new Set(["square", "landscape", "portrait"]);
 const IMAGE_SIZES = {
@@ -6,7 +6,8 @@ const IMAGE_SIZES = {
   landscape: "1536x1024",
   portrait: "1024x1536",
 };
-const DEFAULT_IMAGE_MODEL = "gpt-image-1";
+// gpt-image-1 was shut down on 2026-10-23; newest first, older ones as fallbacks.
+const DEFAULT_IMAGE_MODELS = ["gpt-image-2.6-flare", "gpt-image-2.5-flare", "gpt-image-2.6-sunburst"];
 const MAX_LOGO_DATA_URL_LENGTH = 8 * 1024 * 1024;
 const SUPPORTED_LOGO_DATA_URL = /^data:image\/(png|jpe?g|webp);base64,/i;
 
@@ -57,9 +58,9 @@ export async function createBrandImage(payload, apiKey, idToken, options = {}) {
     ? `${payload.prompt.trim()}\n\nUse the supplied logo image as the exact brand reference. Place it cleanly and legibly in the scene. Do not redesign, rename, misspell, or invent a different logo.`
     : payload.prompt.trim();
 
-  const requestBody = hasLogoReference
+  const buildBody = (model, withFidelity) => hasLogoReference
     ? {
-        model: options.imageModel || process.env.OPENAI_IMAGE_MODEL || DEFAULT_IMAGE_MODEL,
+        model,
         images: [{ image_url: payload.logoDataUrl.trim() }],
         prompt,
         n: 1,
@@ -67,10 +68,10 @@ export async function createBrandImage(payload, apiKey, idToken, options = {}) {
         quality: "medium",
         output_format: "jpeg",
         output_compression: 85,
-        input_fidelity: "high",
+        ...(withFidelity ? { input_fidelity: "high" } : {}),
       }
     : {
-        model: options.imageModel || process.env.OPENAI_IMAGE_MODEL || DEFAULT_IMAGE_MODEL,
+        model,
         prompt,
         n: 1,
         size: IMAGE_SIZES[payload.format],
@@ -79,16 +80,27 @@ export async function createBrandImage(payload, apiKey, idToken, options = {}) {
         output_compression: 85,
       };
 
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(requestBody),
-  });
-
-  const responseBody = await readJsonResponse(response);
+  const models = [...new Set([options.imageModel || process.env.OPENAI_IMAGE_MODEL, ...DEFAULT_IMAGE_MODELS].filter(Boolean))];
+  let response;
+  let responseBody;
+  outer: for (const model of models) {
+    for (const withFidelity of [true, false]) {
+      response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(buildBody(model, withFidelity)),
+      });
+      responseBody = await readJsonResponse(response);
+      if (response.ok) break outer;
+      // Newer models may not take input_fidelity: retry once without it
+      if (withFidelity && hasLogoReference && /input_fidelity/i.test(responseBody?.error?.message || "")) continue;
+      if (isModelUnavailable(response.status, responseBody)) continue outer;
+      break outer;
+    }
+  }
   if (!response.ok) {
     throw createOpenAIError(responseBody, "OpenAI could not generate the image.", response.status);
   }
