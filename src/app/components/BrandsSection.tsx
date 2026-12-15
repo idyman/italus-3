@@ -112,16 +112,12 @@ export function BrandsSection() {
 
   return (
     <section className="idy bg-white py-16 sm:py-24" aria-labelledby="brands-title">
-      <div className="idy-cols mb-8 px-5 sm:mb-12 sm:px-8 lg:px-12">
-        <h2 id="brands-title" className="idy-label text-[13px] font-normal">
-          Brands I’ve worked with
-        </h2>
-        <span />
-      </div>
+      <h2 id="brands-title" className="mb-8 px-5 text-center text-[13px] font-normal text-[var(--idy-mid)] sm:mb-12">
+        Brands I’ve worked with
+      </h2>
 
-      <div className="idy-cols px-5 sm:px-8 lg:px-12">
-        <span />
-        <div>
+      <div className="px-5 sm:px-8 lg:px-12">
+        <div className="mx-auto max-w-[1100px]">
           <style>{[...new Set(slots.map((logos) => logos.length))].map(logoKeyframes).join("\n")}</style>
           <div
             className="idy-logos grid"
