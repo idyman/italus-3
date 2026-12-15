@@ -1229,7 +1229,7 @@ img {
 
 /* Brands: each slot cross-fades through its logos. The incoming logo rises in and sharpens
    (ease-out), the outgoing one lifts away and softens (ease-in); slots change in a wave.
-   Each keyframe set gives one logo its share of --cycle (3, 4 or 5 logos a slot). */
+   The keyframes are written by BrandsSection for however many logos a slot holds. */
 .idy-logo-slot { position: relative; height: 6.5rem; }
 @media (min-width: 640px) { .idy-logo-slot { height: 8rem; } }
 .idy-logo-slot img {
@@ -1240,34 +1240,9 @@ img {
 .idy-logo-slot img:first-child { opacity: 1; }
 @media (prefers-reduced-motion: no-preference) {
   .idy-logo-slot img {
-    opacity: 0;
-    animation: idy-logo-4 var(--cycle) infinite both;
+    animation-name: var(--logo-anim);
+    animation-iteration-count: infinite;
+    animation-fill-mode: both;
     will-change: opacity, transform, filter;
   }
-  .idy-logo-slot img[data-count="5"] { animation-name: idy-logo-5; }
-  .idy-logo-slot img[data-count="3"] { animation-name: idy-logo-3; }
-}
-/* 4 logos a slot: each owns 25% of the cycle */
-@keyframes idy-logo-4 {
-  0%    { opacity: 0; transform: translate3d(0, 28%, 0) scale(.96); filter: blur(6px); animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
-  6%    { opacity: 1; transform: translate3d(0, 0, 0) scale(1);       filter: blur(0); }
-  20%   { opacity: 1; transform: translate3d(0, 0, 0) scale(1);       filter: blur(0); animation-timing-function: cubic-bezier(.7, 0, .84, 0); }
-  25%   { opacity: 0; transform: translate3d(0, -22%, 0) scale(.98);  filter: blur(6px); }
-  100%  { opacity: 0; transform: translate3d(0, 28%, 0) scale(.96);  filter: blur(6px); }
-}
-/* 5 logos a slot: each owns 20% */
-@keyframes idy-logo-5 {
-  0%    { opacity: 0; transform: translate3d(0, 28%, 0) scale(.96); filter: blur(6px); animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
-  4.8%  { opacity: 1; transform: translate3d(0, 0, 0) scale(1);       filter: blur(0); }
-  16%   { opacity: 1; transform: translate3d(0, 0, 0) scale(1);       filter: blur(0); animation-timing-function: cubic-bezier(.7, 0, .84, 0); }
-  20%   { opacity: 0; transform: translate3d(0, -22%, 0) scale(.98);  filter: blur(6px); }
-  100%  { opacity: 0; transform: translate3d(0, 28%, 0) scale(.96);  filter: blur(6px); }
-}
-/* 3 logos a slot: each owns a third */
-@keyframes idy-logo-3 {
-  0%    { opacity: 0; transform: translate3d(0, 28%, 0) scale(.96); filter: blur(6px); animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
-  8%    { opacity: 1; transform: translate3d(0, 0, 0) scale(1);       filter: blur(0); }
-  26.6% { opacity: 1; transform: translate3d(0, 0, 0) scale(1);       filter: blur(0); animation-timing-function: cubic-bezier(.7, 0, .84, 0); }
-  33.3% { opacity: 0; transform: translate3d(0, -22%, 0) scale(.98);  filter: blur(6px); }
-  100%  { opacity: 0; transform: translate3d(0, 28%, 0) scale(.96);  filter: blur(6px); }
 }
