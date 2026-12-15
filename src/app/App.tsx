@@ -8,6 +8,7 @@ import { projectIdFromPath, projectPath } from "../lib/routes";
 import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
 import { auth } from "../lib/firebase";
 import { LEGACY_PORTFOLIO_PROJECTS } from "./legacyProjects";
+import { newProjectsFromTumblr, withTumblrPost } from "../lib/tumblrProjects";
 import { BeeCursor } from "./components/BeeCursor";
 
 // Wraps each view in a motion container so route swaps cross-fade with a subtle slide.
@@ -230,6 +231,10 @@ const LEGACY_BY_POST_ID = new Map(
 );
 
 function withArchivedMedia(project: Project): Project {
+  return withTumblrPost(withLegacyMedia(project), legacyPostId(project));
+}
+
+function withLegacyMedia(project: Project): Project {
   const hasMedia = (project.images?.length ?? 0) > 0 || (project.mockups?.length ?? 0) > 0;
   if (hasMedia) return project;
   const postId = legacyPostId(project);
@@ -818,7 +823,7 @@ export default function App() {
         project.title.trim().toLowerCase(),
       ]),
     );
-    const migratedProjects = LEGACY_PORTFOLIO_PROJECTS.filter(
+    const migratedProjects = LEGACY_PORTFOLIO_PROJECTS.map(withArchivedMedia).filter(
       (project) =>
         !deletedProjectIdSet.has(project.id) &&
         !firebaseProjectKeys.has(project.id) &&
@@ -829,7 +834,13 @@ export default function App() {
         !staticProjectKeys.has(project.title.trim().toLowerCase()),
     );
 
-    return sortProjectsByDisplayOrder([...generatedProjects, ...visibleStaticProjects, ...editableProjects, ...migratedProjects]);
+    // Old-portfolio posts that nothing above covers yet
+    const shown = [...visibleStaticProjects, ...editableProjects, ...migratedProjects];
+    const coveredPostIds = new Set(shown.map((project) => legacyPostId(project)).filter(Boolean) as string[]);
+    const coveredTitles = new Set(shown.filter((project) => !project.link).map((project) => project.title.trim().toLowerCase()));
+    const tumblrProjects = newProjectsFromTumblr(coveredPostIds, coveredTitles).filter((project) => !deletedProjectIdSet.has(project.id));
+
+    return sortProjectsByDisplayOrder([...generatedProjects, ...visibleStaticProjects, ...editableProjects, ...migratedProjects, ...tumblrProjects]);
   }, [deletedProjectIds, generatedProjects, projects]);
 
   // Open the project named in the address once the list is ready
