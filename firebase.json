@@ -68,5 +68,15 @@
   },
   "storage": {
     "rules": "storage.rules"
-  }
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "predeploy": [
+        "cp server/brandCaseStudy.mjs server/brandImage.mjs \"$RESOURCE_DIR\"/",
+        "npm --prefix \"$RESOURCE_DIR\" install --no-audit --no-fund"
+      ]
+    }
+  ]
 }

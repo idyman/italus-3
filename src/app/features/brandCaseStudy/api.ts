@@ -6,6 +6,13 @@ import type {
 } from "./types";
 import { auth } from "../../../lib/firebase";
 
+// On Firebase Hosting the AI runs as Cloud Functions (called directly: hosting rewrites cut off after 60s).
+// On Netlify the old /api functions are used.
+const FUNCTIONS_BASE = "https://europe-west1-italus-c3a03.cloudfunctions.net";
+const onNetlify = typeof window !== "undefined" && /netlify\.app$/.test(window.location.hostname);
+const endpoint = (name: "brandCaseStudy" | "brandImage") =>
+  onNetlify ? (name === "brandCaseStudy" ? "/api/brand-case-study" : "/api/brand-image") : `${FUNCTIONS_BASE}/${name}`;
+
 export async function generateBrandCaseStudy(
   project: BrandCaseStudyRequest,
 ): Promise<BrandCaseStudyResponse> {
@@ -15,7 +22,7 @@ export async function generateBrandCaseStudy(
   }
   const idToken = await user.getIdToken();
 
-  const response = await fetch("/api/brand-case-study", {
+  const response = await fetch(endpoint("brandCaseStudy"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -40,7 +47,7 @@ export async function generateBrandImage(payload: BrandImageRequest): Promise<Br
   }
   const idToken = await user.getIdToken();
 
-  const response = await fetch("/api/brand-image", {
+  const response = await fetch(endpoint("brandImage"), {
     method: "POST",
     headers: {
       "Content-Type": "application/json",

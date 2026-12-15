@@ -1,0 +1,10 @@
+{
+  "name": "italus-functions",
+  "private": true,
+  "type": "module",
+  "main": "index.js",
+  "engines": { "node": "20" },
+  "dependencies": {
+    "firebase-functions": "^6.1.0"
+  }
+}
