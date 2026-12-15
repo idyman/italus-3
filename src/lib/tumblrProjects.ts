@@ -62,6 +62,8 @@ export function newProjectsFromTumblr(coveredPostIds: Set<string>, coveredTitles
     .filter((post) => !coveredPostIds.has(post.postId))
     .filter((post) => !SKIP_SLUGS.test(post.url))
     .filter((post) => post.images.length || post.videos.length)
+    // Posts without any caption have nothing to title them by
+    .filter((post) => post.discipline || post.client || post.name)
     .filter((post) => ![post.client, post.name].some((text) => text && coveredTitles.has(text.trim().toLowerCase())))
     .sort((a, b) => b.date.localeCompare(a.date))
     .map((post) => {

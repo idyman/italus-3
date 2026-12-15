@@ -836,7 +836,9 @@ export default function App() {
 
     // Old-portfolio posts that nothing above covers yet
     const shown = [...visibleStaticProjects, ...editableProjects, ...migratedProjects];
-    const coveredPostIds = new Set(shown.map((project) => legacyPostId(project)).filter(Boolean) as string[]);
+    // A project deleted in the admin stays deleted: its Tumblr post isn't added back
+    const deletedPostIds = deletedProjectIds.map((id) => id.match(/^(?:legacy|tumblr)-(\d+)$/)?.[1]).filter(Boolean) as string[];
+    const coveredPostIds = new Set([...shown.map((project) => legacyPostId(project)).filter(Boolean) as string[], ...deletedPostIds]);
     const coveredTitles = new Set(shown.filter((project) => !project.link).map((project) => project.title.trim().toLowerCase()));
     const tumblrProjects = newProjectsFromTumblr(coveredPostIds, coveredTitles).filter((project) => !deletedProjectIdSet.has(project.id));
 
