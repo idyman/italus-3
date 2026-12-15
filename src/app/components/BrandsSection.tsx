@@ -28,6 +28,29 @@ const BRAND_LOGOS = [
   { name: "GE", url: `${T}/da5142c8ec4da3e85b3ba348329d34d3/tumblr_inline_ndpl9vqK4Y1qjlfba.png` },
 ];
 
+// Further brands from the Works list, linked from Wikimedia Commons (and Hebrew Wikipedia for the Israeli Opera)
+const W = "https://upload.wikimedia.org/wikipedia";
+const WEB_LOGOS = [
+  { name: "Jeep", url: `${W}/commons/0/0d/Jeep_logo.svg` },
+  { name: "Toyota", url: `${W}/commons/e/e7/Toyota.svg` },
+  { name: "Lexus", url: `${W}/commons/7/75/Lexus.svg` },
+  { name: "Land Rover", url: `${W}/commons/c/c2/Land_Rover_2023.svg` },
+  { name: "Chevrolet", url: `${W}/commons/5/55/Chevrolet_simple_logo.svg` },
+  { name: "Abarth", url: `${W}/commons/7/7f/Abarth_logo_%28edited%2C_white_background%29.jpg` },
+  { name: "Huawei", url: `${W}/commons/d/db/Huawei_wordmark_2019.svg` },
+  { name: "Microsoft", url: `${W}/commons/9/96/Microsoft_logo_%282012%29.svg` },
+  { name: "Nespresso", url: `${W}/commons/4/4e/Nespresso_logo_%28monogram_%2B_wordmark%29.svg` },
+  { name: "Johnnie Walker", url: `${W}/commons/4/49/Johnnie_Walker_wordmark.svg` },
+  { name: "Tanqueray", url: `${W}/commons/b/b4/Tanqueray_logo.jpg` },
+  { name: "Aperol", url: `${W}/commons/2/21/Aperol_Logo.svg` },
+  { name: "Corona", url: `${W}/commons/b/ba/Corona_Extra_text_logo.svg` },
+  { name: "SodaStream", url: `${W}/commons/f/fc/SodaStream_%28Unternehmen%29_logo.svg` },
+  { name: "General Mills", url: `${W}/commons/0/00/General_Mills_logo.svg` },
+  { name: "Novartis", url: `${W}/commons/6/68/Novartis-Logo.svg` },
+  { name: "Leica", url: `${W}/commons/e/ec/Leica_Camera_logo.svg` },
+  { name: "Israeli Opera", url: `${W}/he/3/3b/IsraelOpera.svg` },
+];
+
 // Any logo file dropped into src/assets/brands (PNG, SVG, JPG or WebP) joins the animation.
 // The file name becomes the brand name: "land-rover.svg" -> "Land Rover".
 const LOCAL_LOGO_FILES = import.meta.glob("../../assets/brands/*.{png,svg,jpg,jpeg,webp}", {
@@ -46,15 +69,20 @@ const LOCAL_LOGOS = Object.entries(LOCAL_LOGO_FILES)
   }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
-// Interleave so new logos are spread through the slots rather than bunched at the end
+// Interleave the lists so each group is spread through the slots rather than bunched together
 const ALL_LOGOS = (() => {
+  const lists = [BRAND_LOGOS, WEB_LOGOS, LOCAL_LOGOS];
   const out: { name: string; url: string }[] = [];
-  const longest = Math.max(BRAND_LOGOS.length, LOCAL_LOGOS.length);
-  for (let i = 0; i < longest; i += 1) {
-    if (BRAND_LOGOS[i]) out.push(BRAND_LOGOS[i]);
-    if (LOCAL_LOGOS[i]) out.push(LOCAL_LOGOS[i]);
-  }
-  return out;
+  const longest = Math.max(...lists.map((list) => list.length));
+  for (let i = 0; i < longest; i += 1) lists.forEach((list) => { if (list[i]) out.push(list[i]); });
+  // A logo file added locally replaces the linked one with the same name
+  const seen = new Set<string>();
+  return out.reverse().filter((logo) => {
+    const key = logo.name.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).reverse();
 })();
 
 // One keyframe set per number of logos a slot holds: each logo owns 1/n of the cycle
