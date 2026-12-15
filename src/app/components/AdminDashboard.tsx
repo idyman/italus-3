@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { getProjectTagClassName, getProjectTagStyle } from "./projectTagStyles";
 import { uploadFileToPath } from "../../lib/uploadFile";
 import { normalizeProjectLink } from "../../lib/projectLinks";
+import { WORK_TOPICS, projectTopics, type WorkTopicId } from "../../lib/projectDisplay";
 
 interface AdminDashboardProps {
   projects: Project[];
@@ -214,6 +215,9 @@ export function AdminDashboard({
   const [isSavingProject, setIsSavingProject] = useState(false);
   const [deletingProjectIds, setDeletingProjectIds] = useState<Set<string>>(() => new Set());
   const [draggedProjectId, setDraggedProjectId] = useState<string | null>(null);
+  // Same topics as the public Works filter, plus a text search
+  const [adminTopic, setAdminTopic] = useState<WorkTopicId | "all">("all");
+  const [adminSearch, setAdminSearch] = useState("");
   const [dragOverProjectId, setDragOverProjectId] = useState<string | null>(null);
   const [isSavingOrder, setIsSavingOrder] = useState(false);
   const [isUploadingHtmlProject, setIsUploadingHtmlProject] = useState(false);
@@ -1398,6 +1402,37 @@ Live page: ${indexUrl}`,
                 {isSavingOrder && <span className="ml-2 text-blue-600">Saving order...</span>}
               </p>
 
+              {projects.length > 0 && (() => {
+                const counts = new Map<string, number>();
+                projects.forEach((project) => projectTopics(project).forEach((topic) => counts.set(topic, (counts.get(topic) || 0) + 1)));
+                const topics = [{ id: "all" as const, label: "All", count: projects.length }, ...WORK_TOPICS.map((topic) => ({ id: topic.id, label: topic.label, count: counts.get(topic.id) || 0 }))].filter((topic) => topic.count > 0);
+                return (
+                  <div className="mb-6 flex flex-col gap-3 border-y border-gray-200 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-wrap gap-x-5 gap-y-2 text-[15px]" role="group" aria-label="Filter projects by topic">
+                      {topics.map((topic) => (
+                        <button
+                          key={topic.id}
+                          type="button"
+                          onClick={() => setAdminTopic(topic.id)}
+                          aria-pressed={adminTopic === topic.id}
+                          className={adminTopic === topic.id ? "font-bold text-black underline underline-offset-[6px]" : "text-gray-500 hover:text-black"}
+                        >
+                          {topic.label} <span className="text-[13px] font-normal text-gray-400">{topic.count}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="search"
+                      value={adminSearch}
+                      onChange={(event) => setAdminSearch(event.target.value)}
+                      placeholder="Search title or client"
+                      aria-label="Search projects"
+                      className="w-full rounded-md border-2 border-gray-200 px-3 py-2 text-[15px] sm:w-64"
+                    />
+                  </div>
+                );
+              })()}
+
               {projects.length === 0 ? (
                 <div className="border-2 border-dashed border-gray-300 rounded-lg p-16 text-center bg-white">
                   <p style={{
@@ -1418,7 +1453,13 @@ Live page: ${indexUrl}`,
                 </div>
               ) : (
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-	                  {projects.map((project, index) => (
+	                  {projects
+                    .filter((project) => adminTopic === "all" || projectTopics(project).includes(adminTopic))
+                    .filter((project) => {
+                      const query = adminSearch.trim().toLowerCase();
+                      return !query || `${project.title} ${project.client || ""} ${(Array.isArray(project.tags) ? project.tags : []).join(" ")}`.toLowerCase().includes(query);
+                    })
+                    .map((project, index) => (
 	                    <motion.div
 	                      key={project.id}
                         draggable={!isSavingOrder}
