@@ -1,3 +1,5 @@
+import { useNarrow } from "./ProjectGallery";
+
 // "Brands I've worked with" — logos from the Clients page of the original Italus portfolio
 // (italusportfolio.com/post/100425953515/clients), followed by brands from later projects.
 
@@ -34,45 +36,67 @@ const MORE_BRANDS = [
 ];
 
 export function BrandsSection() {
-  // The list is drawn twice so the row can loop without a gap
-  const loop = [...BRAND_LOGOS, ...BRAND_LOGOS];
+  // Logos are dealt into slots; each slot cross-fades through its own logos.
+  // Slots change one after another, so a soft wave runs across the row.
+  const narrow = useNarrow();
+  const slotCount = narrow ? 4 : 5;
+  const perSlot = Math.ceil(BRAND_LOGOS.length / slotCount);
+  const hold = 3.6; // seconds each logo stays
+  const cycle = perSlot * hold;
+  const wave = 0.55; // delay between neighbouring slots
+  const slots = Array.from({ length: slotCount }, (_, slot) =>
+    BRAND_LOGOS.filter((_, index) => index % slotCount === slot),
+  );
+
   return (
-    <section className="idy overflow-hidden bg-white py-16 sm:py-24" aria-labelledby="brands-title">
-      <div className="idy-cols mb-8 px-5 sm:mb-10 sm:px-8 lg:px-12">
+    <section className="idy bg-white py-16 sm:py-24" aria-labelledby="brands-title">
+      <div className="idy-cols mb-8 px-5 sm:mb-12 sm:px-8 lg:px-12">
         <h2 id="brands-title" className="idy-label text-[13px] font-normal">
           Brands I’ve worked with
         </h2>
         <span />
       </div>
 
-      <div className="idy-marquee">
-        <ul className="idy-marquee-track m-0 flex w-max list-none items-center p-0">
-          {loop.map((brand, index) => (
-            <li
-              key={`${brand.name}-${index}`}
-              aria-hidden={index >= BRAND_LOGOS.length ? true : undefined}
-              className="flex h-24 w-40 shrink-0 items-center justify-center px-6 sm:h-28 sm:w-52"
-            >
-              <img
-                src={brand.url}
-                alt={index >= BRAND_LOGOS.length ? "" : brand.name}
-                title={brand.name}
-                loading="eager"
-                decoding="async"
-                draggable={false}
-                className="max-h-[62%] max-w-full select-none object-contain"
-              />
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <div className="idy-cols mt-6 px-5 sm:px-8 lg:px-12">
+      <div className="idy-cols px-5 sm:px-8 lg:px-12">
         <span />
-        <p className="max-w-[70ch] text-[15px] leading-7">
-          <span className="text-[var(--idy-mid)]">Also </span>
-          {MORE_BRANDS.join(", ")}.
-        </p>
+        <div>
+          {/* Every logo is listed once for screen readers */}
+          <ul className="sr-only">
+            {BRAND_LOGOS.map((brand) => <li key={brand.name}>{brand.name}</li>)}
+          </ul>
+          <div
+            className="idy-logos grid"
+            style={{ gridTemplateColumns: `repeat(${slotCount}, minmax(0, 1fr))`, ["--cycle" as string]: `${cycle}s` }}
+            aria-hidden="true"
+          >
+            {slots.map((logos, slot) => (
+              <div key={slot} className="idy-logo-slot">
+                {logos.map((brand, index) => {
+                  // Start every slot mid-cycle so the row is full from the first frame
+                  const start = index * hold + slot * wave - 1;
+                  const delay = (((start % cycle) + cycle) % cycle) - cycle;
+                  return (
+                    <img
+                      key={brand.name}
+                      src={brand.url}
+                      alt=""
+                      title={brand.name}
+                      loading="eager"
+                      decoding="async"
+                      draggable={false}
+                      data-count={logos.length}
+                      style={{ animationDelay: `${delay.toFixed(2)}s` }}
+                    />
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          <p className="mt-10 max-w-[70ch] text-[15px] leading-7">
+            <span className="text-[var(--idy-mid)]">Also </span>
+            {MORE_BRANDS.join(", ")}.
+          </p>
+        </div>
       </div>
     </section>
   );
