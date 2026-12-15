@@ -28,24 +28,58 @@ const BRAND_LOGOS = [
   { name: "GE", url: `${T}/da5142c8ec4da3e85b3ba348329d34d3/tumblr_inline_ndpl9vqK4Y1qjlfba.png` },
 ];
 
-// Brands from projects in the Works list that have no logo file yet
-const MORE_BRANDS = [
-  "Jeep", "Toyota", "Lexus", "Land Rover", "Chevrolet", "Abarth", "Huawei", "Microsoft",
-  "Nespresso", "Johnnie Walker", "Tanqueray", "Aperol", "Corona", "SodaStream", "General Mills",
-  "Novartis", "Leica", "Israeli Opera",
-];
+// Any logo file dropped into src/assets/brands (PNG, SVG, JPG or WebP) joins the animation.
+// The file name becomes the brand name: "land-rover.svg" -> "Land Rover".
+const LOCAL_LOGO_FILES = import.meta.glob("../../assets/brands/*.{png,svg,jpg,jpeg,webp}", {
+  eager: true,
+  query: "?url",
+  import: "default",
+}) as Record<string, string>;
+
+const LOCAL_LOGOS = Object.entries(LOCAL_LOGO_FILES)
+  .map(([path, url]) => ({
+    name: (path.split("/").pop() || "")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[-_]+/g, " ")
+      .replace(/\b\w/g, (letter) => letter.toUpperCase()),
+    url,
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+
+// Interleave so new logos are spread through the slots rather than bunched at the end
+const ALL_LOGOS = (() => {
+  const out: { name: string; url: string }[] = [];
+  const longest = Math.max(BRAND_LOGOS.length, LOCAL_LOGOS.length);
+  for (let i = 0; i < longest; i += 1) {
+    if (BRAND_LOGOS[i]) out.push(BRAND_LOGOS[i]);
+    if (LOCAL_LOGOS[i]) out.push(LOCAL_LOGOS[i]);
+  }
+  return out;
+})();
+
+// One keyframe set per number of logos a slot holds: each logo owns 1/n of the cycle
+function logoKeyframes(count: number) {
+  const share = 100 / count;
+  const pct = (value: number) => `${value.toFixed(3)}%`;
+  return `@keyframes idy-logo-n${count}{
+0%{opacity:0;transform:translate3d(0,28%,0) scale(.96);filter:blur(6px);animation-timing-function:cubic-bezier(.16,1,.3,1)}
+${pct(share * 0.24)}{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+${pct(share * 0.8)}{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0);animation-timing-function:cubic-bezier(.7,0,.84,0)}
+${pct(share)}{opacity:0;transform:translate3d(0,-22%,0) scale(.98);filter:blur(6px)}
+100%{opacity:0;transform:translate3d(0,28%,0) scale(.96);filter:blur(6px)}}`;
+}
 
 export function BrandsSection() {
   // Logos are dealt into slots; each slot cross-fades through its own logos.
   // Slots change one after another, so a soft wave runs across the row.
   const narrow = useNarrow();
   const slotCount = narrow ? 4 : 5;
-  const perSlot = Math.ceil(BRAND_LOGOS.length / slotCount);
+  const perSlot = Math.ceil(ALL_LOGOS.length / slotCount);
   const hold = 3.6; // seconds each logo stays
   const cycle = perSlot * hold;
   const wave = 0.55; // delay between neighbouring slots
   const slots = Array.from({ length: slotCount }, (_, slot) =>
-    BRAND_LOGOS.filter((_, index) => index % slotCount === slot),
+    ALL_LOGOS.filter((_, index) => index % slotCount === slot),
   );
 
   return (
@@ -60,14 +94,12 @@ export function BrandsSection() {
       <div className="idy-cols px-5 sm:px-8 lg:px-12">
         <span />
         <div>
-          {/* Every logo is listed once for screen readers */}
-          <ul className="sr-only">
-            {BRAND_LOGOS.map((brand) => <li key={brand.name}>{brand.name}</li>)}
-          </ul>
+          <style>{[...new Set(slots.map((logos) => logos.length))].map(logoKeyframes).join("\n")}</style>
           <div
             className="idy-logos grid"
             style={{ gridTemplateColumns: `repeat(${slotCount}, minmax(0, 1fr))`, ["--cycle" as string]: `${cycle}s` }}
-            aria-hidden="true"
+            role="img"
+            aria-label={`Brands: ${ALL_LOGOS.map((brand) => brand.name).join(", ")}`}
           >
             {slots.map((logos, slot) => (
               <div key={slot} className="idy-logo-slot">
@@ -84,18 +116,17 @@ export function BrandsSection() {
                       loading="eager"
                       decoding="async"
                       draggable={false}
-                      data-count={logos.length}
-                      style={{ animationDelay: `${delay.toFixed(2)}s` }}
+                      style={{
+                        animationDelay: `${delay.toFixed(2)}s`,
+                        animationDuration: `${(logos.length * hold).toFixed(2)}s`,
+                        ["--logo-anim" as string]: `idy-logo-n${logos.length}`,
+                      }}
                     />
                   );
                 })}
               </div>
             ))}
           </div>
-          <p className="mt-10 max-w-[70ch] text-[15px] leading-7">
-            <span className="text-[var(--idy-mid)]">Also </span>
-            {MORE_BRANDS.join(", ")}.
-          </p>
         </div>
       </div>
     </section>
