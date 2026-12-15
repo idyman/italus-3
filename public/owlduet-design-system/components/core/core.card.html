@@ -1,0 +1,34 @@
+<!-- @dsCard group="Components" viewport="700x480" name="Core: Button, Card, Input" -->
+<link rel="stylesheet" href="../../styles.css">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="../../_ds_bundle.js"></script>
+<style>
+  body { margin:0; padding:24px; background:var(--color-bg); }
+  .row { display:flex; gap:12px; margin-bottom:20px; flex-wrap:wrap; }
+</style>
+<div id="root"></div>
+<script type="text/babel">
+  const { Button, Card, Input } = window.OwlDuetDesignSystem || {};
+  function Demo() {
+    return (
+      <div>
+        <div className="row">
+          <Button variant="primary">Request Technical Briefing</Button>
+          <Button variant="secondary">View Technology Assets</Button>
+          <Button variant="primary" size="compact">Compact</Button>
+        </div>
+        <div className="row" style={{display:'grid', gridTemplateColumns:'repeat(2,1fr)', gap:1, background:'var(--color-border)', border:'1px solid var(--color-border)'}}>
+          <Card icon="../../assets/glyphs/glyph-34.svg" title="Visible Intent">Show what the system understood before action.</Card>
+          <Card icon="../../assets/glyphs/glyph-45.svg" title="Rollback">Undo or refine actions safely.</Card>
+        </div>
+        <div className="row" style={{flexDirection:'column', maxWidth:320}}>
+          <Input label="Business email" type="email" placeholder="you@company.com" />
+        </div>
+      </div>
+    );
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(<Demo />);
+</script>

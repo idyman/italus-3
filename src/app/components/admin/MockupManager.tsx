@@ -8,6 +8,7 @@ import type { MockupItem } from "../../App";
 import { uploadFile, deleteFileByUrl } from "../../../lib/uploadFile";
 import { toast } from "sonner";
 import { FirebaseImageUploader } from "./FirebaseImageUploader";
+import { IPhoneMockup } from "../iPhoneMockup";
 
 interface MockupManagerProps {
   mockups: MockupItem[];
@@ -21,6 +22,7 @@ export function MockupManager({ mockups, onChange }: MockupManagerProps) {
   const [pasteUrl, setPasteUrl] = useState("");
   const [pasteTitle, setPasteTitle] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const worksPreviewMockups = mockups.slice(0, 3);
 
   const handleFilesSelected = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -34,6 +36,7 @@ export function MockupManager({ mockups, onChange }: MockupManagerProps) {
             folder: "mockups",
             maxSizeBytes: 10 * 1024 * 1024,
             allowedMimePrefix: "image/",
+            allowedExtensions: ["jpg", "jpeg", "png", "gif", "webp", "svg"],
           });
           uploaded.push({
             id: `${Date.now()}-${uploaded.length}`,
@@ -123,8 +126,8 @@ export function MockupManager({ mockups, onChange }: MockupManagerProps) {
         }}
         className={`flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed px-4 py-10 text-center cursor-pointer transition-colors ${
           isDragging
-            ? "border-black bg-gray-50"
-            : "border-gray-300 hover:border-gray-400 hover:bg-gray-50"
+            ? "border-black bg-white"
+            : "border-gray-300 bg-white hover:border-gray-400"
         } ${isUploading ? "opacity-60 cursor-not-allowed" : ""}`}
       >
         <input
@@ -204,6 +207,38 @@ export function MockupManager({ mockups, onChange }: MockupManagerProps) {
       {mockups.length > 0 && (
         <div className="space-y-3 mt-6">
           <h4 className="text-sm font-medium">Mockups ({mockups.length})</h4>
+          <div className="rounded-lg border border-gray-200 bg-white p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-gray-800">Works preview</p>
+                <p className="text-xs text-gray-500">
+                  First {worksPreviewMockups.length} of 3 screen{worksPreviewMockups.length === 1 ? "" : "s"} shown on the Works card.
+                </p>
+              </div>
+              <span className="rounded-full bg-white px-2.5 py-1 text-xs text-gray-600 ring-1 ring-gray-200">
+                {worksPreviewMockups.length}/3
+              </span>
+            </div>
+            <div className="flex min-h-[250px] items-end justify-center gap-3 overflow-hidden rounded-md border border-gray-200 bg-white p-4">
+              {worksPreviewMockups.map((mockup, previewIndex) => (
+                <IPhoneMockup
+                  key={`${mockup.id || mockup.imageUrl}-works-preview-${previewIndex}`}
+                  screenImage={mockup.imageUrl}
+                  alt={mockup.title || `Works preview screen ${previewIndex + 1}`}
+                  className="h-[237px] w-[116px]"
+                  frameClassName="origin-top-left scale-[0.32]"
+                />
+              ))}
+              {Array.from({ length: Math.max(0, 3 - worksPreviewMockups.length) }).map((_, emptyIndex) => (
+                <div
+                  key={`empty-preview-${emptyIndex}`}
+                  className="flex h-[237px] w-[116px] items-center justify-center rounded-[18px] border border-dashed border-gray-300 bg-white/60 text-center text-xs text-gray-400"
+                >
+                  Add screen
+                </div>
+              ))}
+            </div>
+          </div>
           {mockups.map((mockup, idx) => (
             <div
               key={mockup.id}
@@ -219,14 +254,26 @@ export function MockupManager({ mockups, onChange }: MockupManagerProps) {
                     <span className="text-xs font-semibold text-gray-700">Mockup {idx + 1}</span>
                   </div>
 
-                  <FirebaseImageUploader
-                    value={mockup.imageUrl}
-                    onChange={(url) => handleUpdateMockup(mockup.id, "imageUrl", url)}
-                    folder="mockups"
-                    previewClassName="w-full h-48"
-                    previewObjectFit="contain"
-                    previewAlt={mockup.title || `Screen ${idx + 1}`}
-                  />
+                  <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px] md:items-start">
+                    <FirebaseImageUploader
+                      value={mockup.imageUrl}
+                      onChange={(url) => handleUpdateMockup(mockup.id, "imageUrl", url)}
+                      folder="mockups"
+                      previewClassName="w-full h-48"
+                      previewObjectFit="contain"
+                      previewAlt={mockup.title || `Screen ${idx + 1}`}
+                    />
+                    {mockup.imageUrl && (
+                      <div className="flex justify-center rounded-lg border border-gray-200 bg-white p-4">
+                        <IPhoneMockup
+                          screenImage={mockup.imageUrl}
+                          alt={mockup.title || `iPhone mockup ${idx + 1}`}
+                          className="h-[310px]"
+                          frameClassName="origin-top scale-[0.4]"
+                        />
+                      </div>
+                    )}
+                  </div>
 
                   <div className="space-y-1">
                     <Label className="text-xs">Title (optional)</Label>

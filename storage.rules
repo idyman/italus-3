@@ -1,0 +1,61 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null &&
+             request.auth.token.email == 'itamardesign@gmail.com';
+    }
+
+    match /{folder}/{file=**} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+                            && folder in ['projects', 'logos', 'mockups', 'hero']
+                            && request.resource.size < 10 * 1024 * 1024
+                            && request.resource.contentType.matches('image/.*');
+      allow delete: if isAdmin()
+                    && folder in ['projects', 'logos', 'mockups', 'hero'];
+    }
+
+    match /project-videos/{file=**} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+                            && request.resource.size < 50 * 1024 * 1024
+                            && request.resource.contentType.matches('video/.*');
+      allow delete: if isAdmin();
+    }
+
+    match /html-projects/{file=**} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+                            && request.resource.size < 25 * 1024 * 1024
+                            && (
+                              request.resource.contentType.matches('text/.*') ||
+                              request.resource.contentType.matches('image/.*') ||
+                              request.resource.contentType.matches('font/.*') ||
+                              request.resource.contentType.matches('audio/.*') ||
+                              request.resource.contentType.matches('video/.*') ||
+                              request.resource.contentType in [
+                                'application/javascript',
+                                'application/json',
+                                'application/pdf',
+                                'application/xml',
+                                'font/woff',
+                                'font/woff2'
+                              ]
+                            );
+      allow delete: if isAdmin();
+    }
+
+    match /cv/{file=**} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+                            && request.resource.size < 20 * 1024 * 1024
+                            && request.resource.contentType == 'application/pdf';
+      allow delete: if isAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

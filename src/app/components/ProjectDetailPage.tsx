@@ -1,9 +1,13 @@
 import { motion } from "motion/react";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
+import { normalizeProjectLink } from "../../lib/projectLinks";
 import { IPhoneMockup } from "./iPhoneMockup";
 import { ArrowLeft, ExternalLink, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { useState, useEffect } from "react";
 import type { Project } from "../App";
+import { projectPath } from "../../lib/routes";
+import { displayTitle } from "../../lib/projectDisplay";
+import { ProjectGallery, useImageRatios } from "./ProjectGallery";
 
 // Shared motion curve — matches the site-wide ease used in App.tsx and PortfolioPage.
 const EASE_OUT = [0.22, 0.61, 0.36, 1] as const;
@@ -19,12 +23,20 @@ interface ProjectDetailPageProps {
   project: Project;
   onBack: () => void;
   onNavigate?: (direction: "prev" | "next") => void;
+  onContactClick?: () => void;
+  nextProject?: Project;
 }
 
-export function ProjectDetailPage({ project, onBack, onNavigate }: ProjectDetailPageProps) {
+export function ProjectDetailPage({ project, onBack, onNavigate, onContactClick, nextProject }: ProjectDetailPageProps) {
   const [fullscreenIndex, setFullscreenIndex] = useState<number | null>(null);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
+  const heroLogo = project.logos?.find((logo) => logo.url);
+  const projectTags = Array.isArray(project.tags)
+    ? project.tags
+    : typeof project.tags === "string"
+      ? project.tags.split(",").map((tag) => tag.trim()).filter(Boolean)
+      : [];
 
   // Create combined array of all images
   const allImages = [
@@ -102,371 +114,359 @@ export function ProjectDetailPage({ project, onBack, onNavigate }: ProjectDetail
     }
   };
 
+  const getHeroImageClassName = (imageFit?: string) => {
+    if (imageFit === "cover") return "w-full h-full object-cover object-center";
+    if (imageFit === "cover-top") return "w-full h-full object-cover object-top";
+    if (imageFit === "cover-center") return "w-full h-full object-cover object-center";
+    if (imageFit === "cover-bottom") return "w-full h-full object-cover object-bottom";
+    return "w-full h-full object-contain object-center";
+  };
+
+  const caseStudySections = project.caseStudy
+    ? [
+        ["Context", project.caseStudy.context],
+        ["Challenge", project.caseStudy.challenge],
+        [project.caseStudy.strategyTitle || "Strategy", project.caseStudy.strategyDescription],
+        ["Deliverables", project.caseStudy.deliverables],
+        ["Role", project.caseStudy.role],
+        ["Responsibilities", project.caseStudy.responsibilities],
+        ["Results", project.caseStudy.resultsIntro],
+        ["Source", project.caseStudy.source],
+      ].filter(([, value]) => typeof value === "string" && value.trim())
+    : [];
+  const projectUrl = normalizeProjectLink(project.link);
+
+  const title = displayTitle(project.title);
+  const rawClient = project.client || project.caseStudy?.client || "";
+  const client = /^https?:\/\//i.test(rawClient)
+    ? displayTitle(rawClient.replace(/^https?:\/\/(www\.)?/i, "").split(/[./]/)[0].replace(/-/g, " "))
+    : displayTitle(rawClient);
+  const galleryImages = (project.images || []).slice(1).filter((image) => image?.url);
+  // The hero always fills the screen; the gallery below shows every image uncropped
+  const heroUrl = project.images?.[0]?.url;
+  const heroRatios = useImageRatios(heroUrl ? [heroUrl] : []);
+  const heroRatio = heroUrl ? heroRatios[heroUrl] : undefined;
+  const screenRatio = typeof window !== "undefined" ? window.innerWidth / Math.max(1, window.innerHeight - 56) : 16 / 9;
+  // Fill the screen when the image is close to screen proportions; otherwise show it whole
+  const heroIsContain = !!heroRatio && Math.abs(heroRatio - screenRatio) / screenRatio > 0.35;
+  // Archived posts carry a block of import notes ("Client: …", "Original post: …"); the facts already sit in the label column
+  const storyText = (project.detailedText || "")
+    .split("\n")
+    .filter((line) => !/^(client|role|focus areas?|source category|archived from|original post)\b/i.test(line.trim()))
+    .join("\n")
+    .trim();
+  const nextTitle = nextProject ? displayTitle(nextProject.title) : "";
+  const nextHero = nextProject?.images?.find((image) => image?.url)?.url || nextProject?.mockups?.[0]?.imageUrl;
+  const meta = [
+    ["Client", client],
+    ["Role", project.caseStudy?.role || projectTags.slice(0, 2).join(", ")],
+    ["Focus", projectTags.slice(0, 4).join(", ")],
+    ["Timeframe", project.caseStudy?.timeframe || ""],
+  ].filter(([, value]) => value && value !== title);
+  const sectionHeading = (text: string) => (
+    <p className="idy-label pt-1 md:pt-2">{text}</p>
+  );
+
   return (
-    <div className="min-h-screen bg-white">
-      {/* Header */}
-      <header className="sticky top-0 z-10 bg-white border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
-          <button
-            onClick={onBack}
-            className="flex items-center gap-2 hover:text-gray-600 transition-colors"
-          >
-            <ArrowLeft size={20} />
-            <span>Back</span>
+    <div className="idy min-h-screen bg-white">
+      <div className="idy-progress" aria-hidden="true" />
+
+      {/* Top bar: plain text links on white */}
+      <header className="sticky top-0 z-30 border-b border-dotted border-[var(--idy-mid)] bg-white">
+        <div className="flex h-14 items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
+          <button type="button" onClick={onBack} className="idy-link text-[15px]">
+            <ArrowLeft size={15} aria-hidden="true" />
+            All work
           </button>
-          
-          {project.link && (
-            <a
-              href={project.link}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 hover:text-gray-600 transition-colors"
-            >
-              <span>View Live</span>
-              <ExternalLink size={16} />
+          <p className="hidden truncate text-[13px] text-[var(--idy-mid)] sm:block">{title}</p>
+          {projectUrl ? (
+            <a href={projectUrl} target="_blank" rel="noopener noreferrer" className="idy-link text-[15px]">
+              Open project
+              <ExternalLink size={13} aria-hidden="true" />
             </a>
+          ) : (
+            <span className="w-16" aria-hidden="true" />
           )}
         </div>
       </header>
 
-      {/* Hero Image */}
-      {project.images && project.images.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, scale: 1.02 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.7, ease: EASE_OUT }}
-          className="aspect-[16/9] bg-gray-100 border-b border-gray-200 cursor-pointer hover:border-gray-400 transition-colors overflow-hidden group"
-          onClick={() => setFullscreenIndex(0)}
+      {/* Hero: first image fills the screen */}
+      {(project.previewVideoUrl || project.images?.[0]?.url || heroLogo) && (
+        <div
+          style={heroIsContain && heroRatio ? { aspectRatio: String(heroRatio), maxHeight: "calc(100svh - 3.5rem)" } : undefined}
+          className={`idy-frame w-full ${heroIsContain ? "bg-[var(--idy-band)]" : "h-[calc(100svh-3.5rem)]"} ${
+            !project.previewVideoUrl && project.images?.length ? "cursor-zoom-in" : ""
+          }`}
+          onClick={() => {
+            if (!project.previewVideoUrl && project.images?.length) setFullscreenIndex(0);
+          }}
         >
-          <ImageWithFallback
-            src={project.images[0].url}
-            alt={project.title}
-            className={`${getImageClassName(project.imageFit)} transition-transform duration-[600ms] ease-out group-hover:scale-[1.02]`}
-          />
-        </motion.div>
-      )}
-
-      {/* Content */}
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-20">
-        <motion.div
-          initial={{ opacity: 0, y: 24 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: EASE_OUT, delay: 0.1 }}
-        >
-          {/* Title */}
-          <h1 
-            className="mb-6"
-            style={{
-              fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif",
-              fontSize: '48px',
-              lineHeight: 1.2,
-              fontWeight: 700,
-              letterSpacing: '-0.02em'
-            }}
-          >
-            {project.title}
-          </h1>
-
-          {/* Description */}
-          <p 
-            className="mb-8 text-gray-600 leading-relaxed"
-            style={{
-              fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
-              fontSize: '18px',
-              lineHeight: 1.6
-            }}
-          >
-            {project.description}
-          </p>
-
-          {/* Tags */}
-          {project.tags && typeof project.tags === 'string' && project.tags.trim() && (
-            <div className="mb-12 flex flex-wrap gap-2">
-              {project.tags.split(',').map((tag, i) => (
-                <span key={i} className="px-4 py-2 bg-gray-100 text-sm">
-                  {tag.trim()}
-                </span>
-              ))}
+          {project.previewVideoUrl ? (
+            <video
+              src={project.previewVideoUrl}
+              poster={project.images?.[0]?.url}
+              autoPlay
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              controls
+              aria-label={`${title} film`}
+              className={heroIsContain ? "!object-contain" : ""}
+            />
+          ) : project.images?.[0]?.url ? (
+            <motion.img
+              src={project.images[0].url}
+              alt={project.images[0].description || title}
+              initial={{ scale: 1.06, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 1.1, ease: EASE_OUT }}
+              className={heroIsContain ? "!object-contain" : project.imageFit === "cover-top" ? "object-top" : project.imageFit === "cover-bottom" ? "object-bottom" : "object-center"}
+              loading="eager"
+              fetchPriority="high"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-white px-8">
+              <ImageWithFallback
+                src={heroLogo?.url}
+                alt={heroLogo?.description || `${title} logo`}
+                className="max-h-40 max-w-[60%] object-contain"
+                loading="eager"
+              />
             </div>
           )}
-
-          {/* Detailed Text */}
-          {project.detailedText && (
-            <div 
-              className="prose prose-lg max-w-none mb-12"
-              style={{
-                fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif"
-              }}
-            >
-              <p className="whitespace-pre-wrap">{project.detailedText}</p>
-            </div>
-          )}
-
-          {/* Additional Images */}
-          {project.images && project.images.length > 1 && (
-            <div className="space-y-8">
-              {project.images.slice(1).map((image, index) => (
-                <motion.div
-                  key={image.url + index}
-                  initial={{ opacity: 0, y: 28 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, margin: "-80px" }}
-                  transition={{ duration: 0.6, delay: Math.min(index * 0.05, 0.2), ease: EASE_OUT }}
-                  className="aspect-[16/9] bg-gray-100 border border-gray-200 cursor-pointer hover:border-gray-400 transition-colors overflow-hidden group"
-                  onClick={() => setFullscreenIndex(index + 1)}
-                >
-                  <ImageWithFallback
-                    src={image.url}
-                    alt={`${project.title} - Image ${index + 2}`}
-                    className={`${getImageClassName(project.imageFit)} transition-transform duration-[600ms] ease-out group-hover:scale-[1.02]`}
-                  />
-                </motion.div>
-              ))}
-            </div>
-          )}
-
-          {/* Colors */}
-          {project.colors && project.colors.length > 0 && (
-            <motion.div className="mt-12" {...sectionFadeIn}>
-              <h2 
-                className="mb-4"
-                style={{
-                  fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif",
-                  fontSize: '24px',
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em'
-                }}
-              >
-                Color Palette
-              </h2>
-              <div className="flex gap-4">
-                {project.colors.map((color, index) => (
-                  <div key={color + index} className="flex-1">
-                    <div
-                      className="aspect-square border border-gray-200 mb-2"
-                      style={{ backgroundColor: color }}
-                    />
-                    <p className="text-xs text-gray-600 text-center">{color}</p>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-          {/* Typography */}
-          {project.typography && project.typography.length > 0 && (
-            <motion.div className="mt-12" {...sectionFadeIn}>
-              <h2 
-                className="mb-4"
-                style={{
-                  fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif",
-                  fontSize: '24px',
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em'
-                }}
-              >
-                Typography
-              </h2>
-              <div className="space-y-6">
-                {project.typography.map((item, index) => (
-                  <div key={(item.fontFamily || "font") + index} className="border border-gray-200 p-6">
-                    <p
-                      style={{
-                        fontFamily: item.fontFamily,
-                        fontSize: item.fontSize,
-                        fontWeight: item.fontWeight,
-                        lineHeight: item.lineHeight,
-                        letterSpacing: item.letterSpacing
-                      }}
-                    >
-                      {item.text || "The quick brown fox jumps over the lazy dog"}
-                    </p>
-                    <p className="mt-2 text-xs text-gray-500">
-                      {item.fontFamily} • {item.fontSize} • {item.fontWeight}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-          {/* Logos */}
-          {project.logos && project.logos.length > 0 && (
-            <motion.div className="mt-12" {...sectionFadeIn}>
-              <h2 
-                className="mb-4"
-                style={{
-                  fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif",
-                  fontSize: '24px',
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em'
-                }}
-              >
-                Logos
-              </h2>
-              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                {project.logos.map((logo, index) => (
-                  <div
-                    key={logo.url + index}
-                    className="border border-gray-200 p-6 flex items-center justify-center bg-gray-50 transition-all duration-300 hover:border-gray-400 hover:-translate-y-0.5 hover:shadow-sm"
-                  >
-                    <ImageWithFallback
-                      src={logo.url}
-                      alt={`Logo ${index + 1}`}
-                      className="max-w-full max-h-32 object-contain"
-                    />
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-          {/* Mockups */}
-          {project.mockups && project.mockups.length > 0 && (
-            <motion.div className="mt-12" {...sectionFadeIn}>
-              <h2 
-                className="mb-4"
-                style={{
-                  fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif",
-                  fontSize: '24px',
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em'
-                }}
-              >
-                Mockups
-              </h2>
-              <div className="flex flex-wrap gap-8 justify-center">
-                {project.mockups.map((mockup, index) => (
-                  <motion.div
-                    key={mockup.id || mockup.imageUrl + index}
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: "-60px" }}
-                    transition={{ duration: 0.5, delay: Math.min(index * 0.08, 0.32), ease: EASE_OUT }}
-                    className="flex flex-col items-center"
-                  >
-                    <IPhoneMockup
-                      screenImage={mockup.imageUrl}
-                      alt={mockup.title || `Mockup ${index + 1}`}
-                      onClick={() => setFullscreenIndex(project.images ? project.images.length + index : index)}
-                    />
-                    {mockup.title && (
-                      <p className="mt-4 text-sm text-gray-600 text-center max-w-xs">{mockup.title}</p>
-                    )}
-                  </motion.div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-          {/* Motion/Video */}
-          {project.motion && project.motion.length > 0 && (
-            <motion.div className="mt-12" {...sectionFadeIn}>
-              <h2 
-                className="mb-4"
-                style={{
-                  fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif",
-                  fontSize: '24px',
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em'
-                }}
-              >
-                Motion & Video
-              </h2>
-              <div className="space-y-6">
-                {project.motion.map((item, index) => (
-                  <div key={(item.url || "motion") + index}>
-                    {item.type === 'video' && item.url && (
-                      <div className="aspect-video">
-                        {item.url.includes('figma.com') ? (
-                          <iframe
-                            src={item.url}
-                            className="w-full h-full border border-gray-200"
-                            allowFullScreen
-                          />
-                        ) : (
-                          <video
-                            src={item.url}
-                            controls
-                            className="w-full h-full border border-gray-200"
-                          />
-                        )}
-                      </div>
-                    )}
-                    {item.caption && (
-                      <p className="mt-4 text-sm text-gray-600">{item.caption}</p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-          {/* Case Study */}
-          {project.caseStudy && (
-            <motion.div className="mt-12 border-t border-gray-200 pt-12" {...sectionFadeIn}>
-              <h2 
-                className="mb-6"
-                style={{
-                  fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif",
-                  fontSize: '32px',
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em'
-                }}
-              >
-                Case Study
-              </h2>
-              
-              {project.caseStudy.challenge && (
-                <div className="mb-8">
-                  <h3 className="text-xl font-semibold mb-3">Challenge</h3>
-                  <p className="text-gray-600 leading-relaxed whitespace-pre-wrap">
-                    {project.caseStudy.challenge}
-                  </p>
-                </div>
-              )}
-              
-              {project.caseStudy.solution && (
-                <div className="mb-8">
-                  <h3 className="text-xl font-semibold mb-3">Solution</h3>
-                  <p className="text-gray-600 leading-relaxed whitespace-pre-wrap">
-                    {project.caseStudy.solution}
-                  </p>
-                </div>
-              )}
-              
-              {project.caseStudy.outcome && (
-                <div className="mb-8">
-                  <h3 className="text-xl font-semibold mb-3">Outcome</h3>
-                  <p className="text-gray-600 leading-relaxed whitespace-pre-wrap">
-                    {project.caseStudy.outcome}
-                  </p>
-                </div>
-              )}
-            </motion.div>
-          )}
-        </motion.div>
-      </div>
-
-      {/* Navigation */}
-      {onNavigate && (
-        <div className="border-t border-gray-200 py-8">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 flex justify-between">
-            <button
-              onClick={() => onNavigate("prev")}
-              className="text-gray-600 hover:text-black transition-colors"
-            >
-              ← Previous Project
-            </button>
-            <button
-              onClick={() => onNavigate("next")}
-              className="text-gray-600 hover:text-black transition-colors"
-            >
-              Next Project →
-            </button>
-          </div>
         </div>
       )}
+
+      {/* Intro: labels in a narrow column, one idea beside them */}
+      <section className="px-5 py-14 sm:px-8 sm:py-20 lg:px-12">
+        <div className="idy-cols">
+          <dl className="m-0 order-2 grid content-start gap-y-3 border-t border-dotted border-[var(--idy-mid)] pt-4 text-[13px] leading-5 md:order-1 md:border-0 md:pt-3 md:text-right">
+            {meta.map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-[var(--idy-mid)]">{label}</dt>
+                <dd className="m-0">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="order-1 md:order-2">
+            <motion.h1
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.7, ease: EASE_OUT, delay: 0.15 }}
+              className="mb-8 font-bold"
+              style={{ fontSize: "clamp(40px, 5.6vw, 88px)", lineHeight: 0.98, letterSpacing: "-0.03em", textWrap: "balance" }}
+            >
+              {title}
+            </motion.h1>
+            {project.description && (
+              <p className="max-w-[38ch] text-[clamp(20px,2.2vw,28px)] leading-[1.35]" style={{ textWrap: "pretty" }}>
+                {project.description}
+              </p>
+            )}
+            {storyText && storyText !== project.description && (
+              <p className="mt-8 max-w-[62ch] whitespace-pre-wrap text-[16px] leading-7">{storyText}</p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* The work: rows fitted to the screen, nothing cropped */}
+      {galleryImages.length > 0 && (
+        <section aria-label="Project images">
+          <ProjectGallery images={galleryImages} title={title} firstIndex={1} onOpen={setFullscreenIndex} />
+        </section>
+      )}
+
+      {/* Films */}
+      {project.motion && project.motion.some((item) => item.url) && (
+        <section className="mt-2 grid gap-2 sm:mt-3 sm:gap-3" aria-label="Films">
+          {project.motion.filter((item) => item.url).map((item, index) => (
+            <figure key={item.url + index} className="m-0">
+              <div className="idy-frame idy-reveal aspect-video w-full bg-[var(--idy-ink)]">
+                {item.url.includes("figma.com") ? (
+                  <iframe src={item.url} className="h-full w-full" allowFullScreen title={`${title} film ${index + 1}`} />
+                ) : item.type === "gif" ? (
+                  <img src={item.url} alt={item.description || `${title} animation`} className="!object-contain" />
+                ) : (
+                  <video src={item.url} controls playsInline preload="metadata" className="!object-contain" />
+                )}
+              </div>
+              {item.description && (
+                <figcaption className="idy-cols px-5 pt-3 sm:px-8 lg:px-12">
+                  <span />
+                  <span className="text-[13px] text-[var(--idy-mid)]">{item.description}</span>
+                </figcaption>
+              )}
+            </figure>
+          ))}
+        </section>
+      )}
+
+      {/* Colour */}
+      {project.colors && project.colors.length > 0 && (
+        <section className="mt-2 grid grid-cols-2 sm:mt-3 md:grid-cols-4" aria-label="Colours">
+          {project.colors.slice(0, 8).map((color, index) => {
+            const dark = /^#?([0-9a-f]{6})$/i.test(color.replace("#", ""))
+              ? (() => {
+                  const hex = color.replace("#", "");
+                  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+                  return 0.299 * r + 0.587 * g + 0.114 * b < 150;
+                })()
+              : false;
+            return (
+              <div
+                key={color + index}
+                className="flex aspect-[4/3] items-end p-4 text-[13px] sm:p-6"
+                style={{ backgroundColor: color, color: dark ? "#fff" : "var(--idy-ink)" }}
+              >
+                {color.toUpperCase()}
+              </div>
+            );
+          })}
+        </section>
+      )}
+
+      {/* Logos */}
+      {project.logos && project.logos.length > 0 && (
+        <section className="mt-2 grid sm:mt-3 md:grid-cols-2" aria-label="Logos">
+          {project.logos.map((logo, index) => (
+            <div key={logo.url + index} className={`flex aspect-video items-center justify-center p-10 ${index % 2 ? "bg-white" : "bg-[var(--idy-band)]"}`}>
+              <ImageWithFallback src={logo.url} alt={logo.description || `${title} logo ${index + 1}`} className="max-h-[60%] max-w-[60%] object-contain" />
+            </div>
+          ))}
+        </section>
+      )}
+
+      {/* Typography */}
+      {project.typography && project.typography.length > 0 && (
+        <section className="px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
+          <div className="idy-cols">
+            {sectionHeading("Typography")}
+            <div className="grid gap-10">
+              {project.typography.map((item, index) => (
+                <div key={(item.fontFamily || "font") + index} className="border-t border-dotted border-[var(--idy-mid)] pt-6">
+                  <p style={{ fontFamily: item.fontFamily, fontSize: "clamp(40px, 6vw, 88px)", lineHeight: 1 }}>
+                    {item.sampleText || "Aa Bb Cc 123"}
+                  </p>
+                  <p className="mt-4 text-[13px] text-[var(--idy-mid)]">{item.fontFamily}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Mockups */}
+      {project.mockups && project.mockups.length > 0 && (
+        <section className="mt-2 bg-[var(--idy-band)] px-5 py-16 sm:mt-3 sm:px-8 sm:py-24 lg:px-12" aria-label="Screens">
+          <div className="flex flex-wrap justify-center gap-8 sm:gap-12">
+            {project.mockups.map((mockup, index) => (
+              <figure key={mockup.id || mockup.imageUrl + index} className="m-0 flex flex-col items-center">
+                <IPhoneMockup
+                  screenImage={mockup.imageUrl}
+                  alt={mockup.title || `${title} screen ${index + 1}`}
+                  onClick={() => setFullscreenIndex((project.images?.length || 0) + index)}
+                />
+                {mockup.title && <figcaption className="mt-4 max-w-xs text-center text-[13px] text-[var(--idy-mid)]">{mockup.title}</figcaption>}
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Case study, set as label / text rows */}
+      {project.caseStudy && (caseStudySections.length > 0 || project.caseStudy.oneLineSummary) && (
+        <section className="px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
+          {project.caseStudy.oneLineSummary && (
+            <div className="idy-cols mb-14">
+              <span />
+              <p className="max-w-[30ch] text-[clamp(26px,3.2vw,44px)] font-bold leading-[1.1] tracking-[-0.02em]">
+                {project.caseStudy.oneLineSummary}
+              </p>
+            </div>
+          )}
+          <div className="grid">
+            {caseStudySections.map(([label, value]) => (
+              <div key={label} className="idy-cols border-t border-dotted border-[var(--idy-mid)] py-6">
+                {sectionHeading(label as string)}
+                <p className="max-w-[62ch] whitespace-pre-wrap text-[16px] leading-7">{value}</p>
+              </div>
+            ))}
+            {project.caseStudy.objectives && project.caseStudy.objectives.filter(Boolean).length > 0 && (
+              <div className="idy-cols border-t border-dotted border-[var(--idy-mid)] py-6">
+                {sectionHeading("Objectives")}
+                <ol className="m-0 max-w-[62ch] list-decimal space-y-2 pl-5 text-[16px] leading-7">
+                  {project.caseStudy.objectives.filter(Boolean).map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}
+                </ol>
+              </div>
+            )}
+            {project.caseStudy.whatWeDid && project.caseStudy.whatWeDid.length > 0 && (
+              <div className="idy-cols border-t border-dotted border-[var(--idy-mid)] py-6">
+                {sectionHeading("What we did")}
+                <div className="max-w-[62ch] space-y-5 text-[16px] leading-7">
+                  {project.caseStudy.whatWeDid.map((group, index) => (
+                    <div key={`${group.category}-${index}`}>
+                      {group.category && <p className="font-bold">{group.category}</p>}
+                      <ul className="m-0 list-disc space-y-1 pl-5">
+                        {group.items.filter(Boolean).map((item, itemIndex) => <li key={`${item}-${itemIndex}`}>{item}</li>)}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Next project fills the screen */}
+      {nextProject && onNavigate && (
+        <a
+          href={projectPath(nextProject)}
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+            event.preventDefault();
+            onNavigate("next");
+          }}
+          className="group mt-16 block sm:mt-24"
+        >
+          <div className="idy-cols px-5 pb-5 sm:px-8 lg:px-12">
+            <p className="idy-label">Next project</p>
+            <p className="font-bold transition-opacity duration-300 group-hover:opacity-60" style={{ fontSize: "clamp(32px, 5vw, 72px)", lineHeight: 1, letterSpacing: "-0.03em" }}>
+              {nextTitle}
+            </p>
+          </div>
+          {nextHero ? (
+            <div className="idy-frame idy-reveal h-[80svh] w-full">
+              <img src={nextHero} alt="" loading="lazy" decoding="async" />
+            </div>
+          ) : (
+            <hr className="idy-rule mx-5 sm:mx-8 lg:mx-12" />
+          )}
+        </a>
+      )}
+
+      {/* Close */}
+      <footer className="bg-[var(--idy-band)] px-5 py-16 sm:px-8 sm:py-20 lg:px-12">
+        <div className="idy-cols">
+          <p className="idy-label pt-2">Work together</p>
+          <div>
+            <p className="mb-8 max-w-[22ch] font-bold" style={{ fontSize: "clamp(28px, 3.6vw, 48px)", lineHeight: 1.05, letterSpacing: "-0.02em" }}>
+              Have a project in mind?
+            </p>
+            <div className="flex flex-wrap gap-x-9 gap-y-3 text-[17px]">
+              {onContactClick && (
+                <button type="button" onClick={onContactClick} className="idy-link">Get in touch</button>
+              )}
+              <button type="button" onClick={onBack} className="idy-link">All work</button>
+              {onNavigate && (
+                <button type="button" onClick={() => onNavigate("prev")} className="idy-link">Previous project</button>
+              )}
+            </div>
+          </div>
+        </div>
+      </footer>
 
       {/* Fullscreen Image Gallery */}
       {fullscreenIndex !== null && allImages[fullscreenIndex] && (
@@ -483,7 +483,7 @@ export function ProjectDetailPage({ project, onBack, onNavigate }: ProjectDetail
           {/* Close Button */}
           <button
             onClick={() => setFullscreenIndex(null)}
-            className="absolute top-4 right-4 sm:top-6 sm:right-6 border border-white text-white hover:bg-white hover:bg-opacity-10 p-2 sm:p-3 rounded-full transition-colors z-10"
+            className="liquid-glass-button liquid-glass-icon absolute top-4 right-4 z-10 p-2 text-white transition-all sm:top-6 sm:right-6 sm:p-3"
             aria-label="Close fullscreen"
           >
             <X size={24} className="sm:w-6 sm:h-6" />
@@ -519,7 +519,7 @@ export function ProjectDetailPage({ project, onBack, onNavigate }: ProjectDetail
               <div className="max-w-4xl mx-auto px-4 py-4 sm:py-6 flex items-center justify-between gap-4">
                 <button
                   onClick={handlePrevImage}
-                  className="flex items-center gap-2 text-white hover:bg-white hover:bg-opacity-10 px-4 sm:px-6 py-2 sm:py-3 rounded transition-colors"
+                  className="liquid-glass-button flex items-center gap-2 rounded-full px-4 py-2 text-white transition-all sm:px-6 sm:py-3"
                   aria-label="Previous image"
                 >
                   <ChevronLeft size={20} className="sm:w-6 sm:h-6" />
@@ -533,7 +533,7 @@ export function ProjectDetailPage({ project, onBack, onNavigate }: ProjectDetail
 
                 <button
                   onClick={handleNextImage}
-                  className="flex items-center gap-2 text-white hover:bg-white hover:bg-opacity-10 px-4 sm:px-6 py-2 sm:py-3 rounded transition-colors"
+                  className="liquid-glass-button flex items-center gap-2 rounded-full px-4 py-2 text-white transition-all sm:px-6 sm:py-3"
                   aria-label="Next image"
                 >
                   <span className="hidden sm:inline text-sm sm:text-base">Next</span>

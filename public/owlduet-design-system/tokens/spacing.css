@@ -1,0 +1,24 @@
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 10px;
+  --space-4: 12px;
+  --space-5: 14px;
+  --space-6: 16px;
+  --space-7: 20px;
+  --space-8: 24px;
+  --space-9: 28px;
+  --space-10: 32px;
+  --space-11: 44px;
+  --space-12: 48px;
+  --space-13: 64px;
+  --space-14: 96px;
+  --space-15: 112px;
+
+  --space-section-x: clamp(20px, 6vw, 64px);
+  --content-max: 1440px;
+
+  --radius-sm: 2px;
+
+  --bp-mobile-max: 1059px;
+}

@@ -64,7 +64,7 @@ export function HeroImageManager({ imageUrl, onChange }: HeroImageManagerProps) 
     <div className="space-y-3">
       {/* Current Image Preview */}
       {imageUrl && (
-        <div className="relative border border-gray-300 rounded-lg overflow-hidden bg-gray-50">
+        <div className="relative border border-gray-300 rounded-lg overflow-hidden bg-white">
           <ImageWithFallback
             src={imageUrl}
             alt="Hero background"
@@ -103,7 +103,7 @@ export function HeroImageManager({ imageUrl, onChange }: HeroImageManagerProps) 
 
       {/* URL Input Section */}
       {showUrlInput && (
-        <div className="space-y-2 p-3 border border-gray-300 rounded-lg bg-gray-50">
+        <div className="space-y-2 p-3 border border-gray-300 rounded-lg bg-white">
           <Input
             type="url"
             placeholder="https://example.com/image.jpg"

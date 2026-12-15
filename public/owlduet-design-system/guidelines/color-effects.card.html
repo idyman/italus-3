@@ -1,0 +1,10 @@
+<!-- @dsCard group="Colors" viewport="700x140" subtitle="Accent glow and shadow tints" name="Accent Effects" -->
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body { margin:0; padding:20px; background:var(--color-bg); font-family:var(--font-sans); display:flex; gap:20px; }
+  .box { width:180px; height:80px; border-radius:2px; background:var(--color-surface-raised); border:1px solid var(--color-border); display:flex; align-items:center; justify-content:center; font-family:var(--font-mono); font-size:11px; color:var(--color-text-dim); }
+  .b1 { box-shadow: var(--shadow-btn-hover); border-color: var(--color-accent-border); }
+  .b2 { background: var(--color-accent-wash); border-color: var(--color-accent); color: var(--color-accent); }
+</style>
+<div class="box b1">accent-border + btn-hover shadow</div>
+<div class="box b2">accent-wash tint</div>

@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HLG Website Wireframe Analysis</title>
+    <meta
+      name="description"
+      content="A conversion-focused wireframe analysis for HLG, with clearer structure, stronger CTAs, trust signals, and a sharper B2B/job seeker journey."
+    />
+    <style>
+      :root {
+        --ink: #111111;
+        --paper: #f7f5f1;
+        --panel: #ffffff;
+        --line: #ded8cf;
+        --orange: #ff541e;
+        --muted: #68635d;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        letter-spacing: 0;
+      }
+
+      img {
+        display: block;
+        max-width: 100%;
+      }
+
+      .shell {
+        width: min(1180px, calc(100% - 32px));
+        margin: 0 auto;
+      }
+
+      .nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 24px 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .mark {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+      }
+
+      .mark span {
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        background: var(--ink);
+        color: var(--orange);
+      }
+
+      .nav small {
+        color: var(--muted);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+      }
+
+      .hero {
+        min-height: calc(100vh - 92px);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(360px, 0.9fr);
+        gap: 44px;
+        align-items: center;
+        padding: 48px 0 72px;
+      }
+
+      .eyebrow,
+      .kicker {
+        color: var(--orange);
+        font-size: 12px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+      }
+
+      h1 {
+        max-width: 780px;
+        margin: 18px 0 22px;
+        font-size: clamp(54px, 8vw, 116px);
+        line-height: 0.92;
+        letter-spacing: 0;
+      }
+
+      .lead {
+        max-width: 650px;
+        color: var(--muted);
+        font-size: clamp(18px, 2vw, 24px);
+        line-height: 1.45;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 34px;
+      }
+
+      .button {
+        display: inline-flex;
+        min-height: 48px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--ink);
+        padding: 0 18px;
+        color: var(--ink);
+        font-weight: 700;
+        text-decoration: none;
+      }
+
+      .button.primary {
+        background: var(--ink);
+        color: white;
+      }
+
+      .visual {
+        overflow: hidden;
+        border: 1px solid var(--line);
+        background: #101010;
+      }
+
+      .visual img {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        object-fit: contain;
+      }
+
+      .score-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        border-top: 1px solid var(--line);
+        border-left: 1px solid var(--line);
+      }
+
+      .score {
+        min-height: 132px;
+        border-right: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+        padding: 18px;
+      }
+
+      .score strong {
+        display: block;
+        margin-bottom: 12px;
+        color: var(--orange);
+        font-size: 32px;
+      }
+
+      .score span {
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+
+      section {
+        padding: 76px 0;
+      }
+
+      .section-head {
+        display: grid;
+        grid-template-columns: minmax(0, 0.75fr) minmax(0, 1fr);
+        gap: 36px;
+        margin-bottom: 30px;
+      }
+
+      h2 {
+        margin: 10px 0 0;
+        font-size: clamp(34px, 5vw, 66px);
+        line-height: 0.98;
+      }
+
+      .section-head p,
+      .card p,
+      .timeline p {
+        color: var(--muted);
+        font-size: 16px;
+        line-height: 1.55;
+      }
+
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .card {
+        border: 1px solid var(--line);
+        background: var(--panel);
+        padding: 24px;
+      }
+
+      .card img {
+        width: 54px;
+        height: 54px;
+        object-fit: contain;
+        margin-bottom: 26px;
+      }
+
+      .card h3 {
+        margin: 0 0 12px;
+        font-size: 24px;
+      }
+
+      .path-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .path {
+        min-height: 300px;
+        border: 1px solid var(--line);
+        background: var(--ink);
+        color: white;
+        padding: 30px;
+      }
+
+      .path:nth-child(2) {
+        background: var(--orange);
+        color: var(--ink);
+      }
+
+      .path h3 {
+        margin: 12px 0;
+        font-size: clamp(34px, 4vw, 54px);
+        line-height: 1;
+      }
+
+      .path p {
+        max-width: 460px;
+        line-height: 1.5;
+      }
+
+      .timeline {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border-top: 1px solid var(--line);
+        border-left: 1px solid var(--line);
+      }
+
+      .step {
+        min-height: 230px;
+        border-right: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+        padding: 24px;
+      }
+
+      .step b {
+        display: block;
+        margin-bottom: 28px;
+        color: var(--orange);
+        font-size: 38px;
+      }
+
+      .cta {
+        background: var(--ink);
+        color: white;
+        padding: 70px 0;
+      }
+
+      .cta .shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 32px;
+        align-items: center;
+      }
+
+      .cta h2 {
+        margin: 0;
+      }
+
+      .cta p {
+        color: #c8c3bc;
+        max-width: 680px;
+        line-height: 1.55;
+      }
+
+      .cta .button {
+        border-color: white;
+        color: white;
+      }
+
+      footer {
+        padding: 28px 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      @media (max-width: 840px) {
+        .hero,
+        .section-head,
+        .cta .shell {
+          grid-template-columns: 1fr;
+        }
+
+        .score-grid,
+        .cards,
+        .path-grid,
+        .timeline {
+          grid-template-columns: 1fr;
+        }
+
+        .hero {
+          min-height: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <nav class="nav" aria-label="Page">
+        <div class="mark"><span>HLG</span> Wireframe Analysis</div>
+        <small>Conversion structure / Website UX</small>
+      </nav>
+
+      <section class="hero">
+        <div>
+          <div class="eyebrow">Executive Summary</div>
+          <h1>Logistik Personal, wenn jede Schicht zählt.</h1>
+          <p class="lead">
+            The proposed HLG wireframe creates a clearer sales journey, introduces proof earlier, and gives both audiences, companies and job seekers, a route into the site.
+          </p>
+          <div class="actions">
+            <a class="button primary" href="#structure">View Structure</a>
+            <a class="button" href="#cta">Final CTA</a>
+          </div>
+        </div>
+        <div class="visual" aria-label="HLG logo morph animation">
+          <img src="/hlg/hamlog-to-hlg-morph-hd.gif" alt="HLG logo morph animation" />
+        </div>
+      </section>
+
+      <div class="score-grid" aria-label="Wireframe scores">
+        <div class="score"><strong>8.5</strong><span>Structure</span></div>
+        <div class="score"><strong>8.5</strong><span>B2B clarity</span></div>
+        <div class="score"><strong>8.0</strong><span>Conversion logic</span></div>
+        <div class="score"><strong>7.5</strong><span>User journey</span></div>
+        <div class="score"><strong>8.0</strong><span>Content hierarchy</span></div>
+      </div>
+    </main>
+
+    <section id="structure">
+      <div class="shell">
+        <div class="section-head">
+          <div>
+            <div class="kicker">Recommended Flow</div>
+            <h2>Need, trust, choose path, solution, action.</h2>
+          </div>
+          <p>
+            HLG serves two different users: companies need staff, job seekers need work. The page should help visitors choose their route much earlier, then support the choice with proof, services, process, and conversion.
+          </p>
+        </div>
+        <div class="cards">
+          <article class="card">
+            <img src="/icons-orange-FF541E/shaking-hands.gif" alt="" />
+            <h3>Trust first</h3>
+            <p>Client logos and reliable metrics should appear near the top, before the service catalog.</p>
+          </article>
+          <article class="card">
+            <img src="/icons-orange-FF541E/staff.gif" alt="" />
+            <h3>Split audiences</h3>
+            <p>Move Für Unternehmen and Für Bewerber higher so each visitor can enter the right journey.</p>
+          </article>
+          <article class="card">
+            <img src="/icons-orange-FF541E/aim.gif" alt="" />
+            <h3>One CTA language</h3>
+            <p>Use Personalbedarf anfragen consistently as the main company conversion action.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="shell">
+        <div class="path-grid">
+          <article class="path">
+            <div class="kicker">Für Unternehmen</div>
+            <h3>Personalbedarf anfragen</h3>
+            <p>Schichten, Qualifikationen, Zeitraum und Einsatzort werden geprüft. HLG empfiehlt das passende Modell für schnelle, saubere Besetzung.</p>
+          </article>
+          <article class="path">
+            <div class="kicker">Für Bewerber</div>
+            <h3>Jobs ansehen</h3>
+            <p>Ein klarer Einstieg für Bewerber reduziert Reibung und trennt die Job-Journey sauber von der B2B-Verkaufslogik.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="shell">
+        <div class="section-head">
+          <div>
+            <div class="kicker">Services</div>
+            <h2>Make the offer practical and precise.</h2>
+          </div>
+          <p>
+            The three service cards are the right structure. The labels should feel operational, serious, and easy for a buyer to understand.
+          </p>
+        </div>
+        <div class="cards">
+          <article class="card">
+            <img src="/icons-orange-FF541E/person_safety.gif" alt="" />
+            <h3>Arbeitnehmerüberlassung</h3>
+            <p>Schichten schnell und rechtssicher besetzen. Für Ausfälle, Auftragsspitzen und kurzfristige Personalbedarfe.</p>
+          </article>
+          <article class="card">
+            <img src="/icons-orange-FF541E/supplychain.gif" alt="" />
+            <h3>Werkvertrag</h3>
+            <p>Leistung planbar auslagern. Klare Verantwortung, klare Ergebnisse, sauber organisierte Abläufe.</p>
+          </article>
+          <article class="card">
+            <img src="/icons-orange-FF541E/book_education.gif" alt="" />
+            <h3>Beratung</h3>
+            <p>Personalprozesse besser steuern. Bedarf analysieren, Einsatzmodelle planen, Abläufe stabilisieren.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="shell">
+        <div class="section-head">
+          <div>
+            <div class="kicker">Process</div>
+            <h2>So funktioniert die Zusammenarbeit.</h2>
+          </div>
+          <p>
+            A visible process reduces uncertainty and helps companies understand what happens after contact.
+          </p>
+        </div>
+        <div class="timeline">
+          <div class="step"><b>01</b><h3>Bedarf klären</h3><p>Schichten, Qualifikationen, Zeitraum und Einsatzort werden geprüft.</p></div>
+          <div class="step"><b>02</b><h3>Modell festlegen</h3><p>HLG empfiehlt Arbeitnehmerüberlassung, Werkvertrag oder Vermittlung.</p></div>
+          <div class="step"><b>03</b><h3>Team einsetzen</h3><p>Geeignete Mitarbeitende starten mit klarer Betreuung.</p></div>
+          <div class="step"><b>04</b><h3>Laufend optimieren</h3><p>Einsatz, Qualität, Abrechnung und Planung werden begleitet.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta" id="cta">
+      <div class="shell">
+        <div>
+          <h2>Bereit, Ihre nächsten Schichten sicher zu besetzen?</h2>
+          <p>Sprechen Sie mit HLG über Ihren Personalbedarf. Die Website should keep this action consistent from hero to footer.</p>
+        </div>
+        <a class="button" href="#structure">Back to structure</a>
+      </div>
+    </section>
+
+    <footer class="shell">
+      HLG Website Wireframe Analysis / Italus portfolio case page
+    </footer>
+  </body>
+</html>
