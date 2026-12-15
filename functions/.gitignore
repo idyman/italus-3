@@ -1,0 +1,4 @@
+node_modules/
+# copied from /server on deploy
+brandCaseStudy.mjs
+brandImage.mjs
