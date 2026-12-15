@@ -7,6 +7,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/colla
 import { uploadFile, deleteFileByUrl } from "../../../lib/uploadFile";
 import { toast } from "sonner";
 
+const EMBEDDED_IMAGE_MAX_CHARS = 850_000;
+
 export interface FirebaseImageUploaderProps {
   value: string;
   onChange: (url: string) => void;
@@ -50,13 +52,26 @@ export function FirebaseImageUploader({
         folder,
         maxSizeBytes,
         allowedMimePrefix: "image/",
+        allowedExtensions: ["jpg", "jpeg", "png", "gif", "webp", "svg"],
       });
       onChange(url);
       setPreviewError(false);
       toast.success("Image uploaded");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Upload failed";
-      toast.error(message);
+      if (isStorageQuotaError(message)) {
+        try {
+          const embeddedUrl = await createEmbeddedImageUrl(file);
+          onChange(embeddedUrl);
+          setPreviewError(false);
+          toast.success("Storage is full, so I embedded a compressed image instead");
+        } catch (fallbackError) {
+          const fallbackMessage = fallbackError instanceof Error ? fallbackError.message : message;
+          toast.error(fallbackMessage);
+        }
+      } else {
+        toast.error(message);
+      }
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -104,7 +119,7 @@ export function FirebaseImageUploader({
     return (
       <div className="space-y-2">
         {label && <Label className="text-xs">{label}</Label>}
-        <div className={`relative rounded-lg overflow-hidden border-2 border-gray-200 bg-gray-50 ${previewSizing}`}>
+        <div className={`relative rounded-lg overflow-hidden border-2 border-gray-200 bg-white ${previewSizing}`}>
           {previewError ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center text-red-600 bg-red-50 p-4 text-center">
               <AlertCircle className="w-8 h-8 mb-2" />
@@ -186,8 +201,8 @@ export function FirebaseImageUploader({
         }}
         className={`flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center cursor-pointer transition-colors ${
           isDragging
-            ? "border-black bg-gray-50"
-            : "border-gray-300 hover:border-gray-400 hover:bg-gray-50"
+            ? "border-black bg-white"
+            : "border-gray-300 bg-white hover:border-gray-400"
         } ${disabled || isUploading ? "opacity-60 cursor-not-allowed" : ""}`}
       >
         <input
@@ -245,5 +260,60 @@ export function FirebaseImageUploader({
         </CollapsibleContent>
       </Collapsible>
     </div>
+  );
+}
+
+function isStorageQuotaError(message: string) {
+  return message.toLowerCase().includes("storage quota") || message.toLowerCase().includes("quota-exceeded");
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Could not read the image file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImage(dataUrl: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("Could not prepare this image for embedding."));
+    image.src = dataUrl;
+  });
+}
+
+async function createEmbeddedImageUrl(file: File): Promise<string> {
+  if (file.type === "image/svg+xml" || file.type === "image/gif") {
+    const dataUrl = await readFileAsDataUrl(file);
+    if (dataUrl.length <= EMBEDDED_IMAGE_MAX_CHARS) return dataUrl;
+    throw new Error(
+      'Firebase Storage is full, and this SVG/GIF is too large to embed. Use "Use URL instead" with a public image link.'
+    );
+  }
+
+  const originalDataUrl = await readFileAsDataUrl(file);
+  const image = await loadImage(originalDataUrl);
+  const maxSide = 1400;
+  const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not compress this image in the browser.");
+  context.drawImage(image, 0, 0, width, height);
+
+  for (const quality of [0.82, 0.72, 0.62, 0.52, 0.42]) {
+    const dataUrl = canvas.toDataURL("image/jpeg", quality);
+    if (dataUrl.length <= EMBEDDED_IMAGE_MAX_CHARS) return dataUrl;
+  }
+
+  throw new Error(
+    'Firebase Storage is full, and this image is too large to embed safely. Use "Use URL instead" with a public image link.'
   );
 }

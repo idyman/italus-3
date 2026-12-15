@@ -96,6 +96,7 @@ The admin uploads to exactly five folders:
 | `logos/`    | Logo images per project              | 10 MB    | `image/*`         |
 | `mockups/`  | Device mockup screen images          | 10 MB    | `image/*`         |
 | `hero/`     | Hero background image                | 10 MB    | `image/*`         |
+| `project-videos/` | Project hero preview videos    | 50 MB    | `video/*`         |
 | `cv/`       | CV / résumé                          | 20 MB    | `application/pdf` |
 
 > **If you deployed an earlier version of these rules**, you only have `projects/`, `hero/`, `cv/` allowed. Mockup and logo uploads will fail with a "permission denied" error in the toast. **Redeploy with the rules below** (or use Option A while testing) to fix.
@@ -138,6 +139,13 @@ service firebase.storage {
                    && request.resource.contentType == 'application/pdf';
     }
 
+    match /project-videos/{file=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.resource.size < 50 * 1024 * 1024
+                   && request.resource.contentType.matches('video/.*');
+    }
+
     // Deny everything else
     match /{allPaths=**} {
       allow read, write: if false;
@@ -171,6 +179,13 @@ service firebase.storage {
       allow write: if isAdmin()
                    && request.resource.size < 20 * 1024 * 1024
                    && request.resource.contentType == 'application/pdf';
+    }
+
+    match /project-videos/{file=**} {
+      allow read: if true;
+      allow write: if isAdmin()
+                   && request.resource.size < 50 * 1024 * 1024
+                   && request.resource.contentType.matches('video/.*');
     }
 
     match /{allPaths=**} {

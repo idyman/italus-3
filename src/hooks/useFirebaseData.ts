@@ -7,14 +7,31 @@ import {
   updateDoc,
   setDoc,
   deleteDoc,
+  writeBatch,
   query,
   orderBy,
   Timestamp,
   serverTimestamp
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { toast } from 'sonner';
 import type { Project, PageSettings, CVData } from '../app/App';
+import { normalizeProjectLink } from '../lib/projectLinks';
+
+const STATIC_CV_URL = '/cv/IDY_CV_Apr_2026.pdf';
+const DELETED_FIREBASE_CV_MARKERS = [
+  'cv%2F1776894685534-idy_cv_apr_2026.pdf',
+  'cv/1776894685534-idy_cv_apr_2026.pdf',
+];
+
+function normalizeCvUrl(url: unknown): string | undefined {
+  if (typeof url !== 'string' || !url.trim() || url === 'https://example.com/cv.pdf') {
+    return STATIC_CV_URL;
+  }
+
+  return DELETED_FIREBASE_CV_MARKERS.some((marker) => url.includes(marker))
+    ? STATIC_CV_URL
+    : url;
+}
 
 // Safely write to localStorage; swallow quota/serialization errors so the UI never crashes.
 function safeLocalStorageSet(key: string, value: unknown) {
@@ -37,15 +54,36 @@ function safeLocalStorageGet<T>(key: string): T | null {
   }
 }
 
+// Firestore rejects undefined values at any nesting level. Admin forms contain
+// several optional nested fields, so remove only undefined keys before writes.
+function removeUndefined<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map(removeUndefined) as T;
+  }
+
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, nestedValue]) => nestedValue !== undefined)
+        .map(([key, nestedValue]) => [key, removeUndefined(nestedValue)])
+    ) as T;
+  }
+
+  return value;
+}
+
 // Transform Firestore document to Project
 function transformProject(docData: any, docId: string): Project {
   return {
     id: docId,
     title: docData.title || '',
+    client: docData.client || '',
     description: docData.description || '',
     images: docData.images || [],
     tags: docData.tags || [],
-    link: docData.link,
+    link: normalizeProjectLink(docData.link),
+    previewVideoUrl: docData.previewVideoUrl,
+    displayOrder: typeof docData.displayOrder === 'number' ? docData.displayOrder : undefined,
     gridSize: docData.gridSize || 'medium',
     imageFit: docData.imageFit || 'cover',
     colors: docData.colors || [],
@@ -55,19 +93,21 @@ function transformProject(docData: any, docId: string): Project {
     motion: docData.motion || [],
     mockups: docData.mockups || [],
     caseStudy: docData.caseStudy || undefined,
-    importedFrom: docData.importedFrom || undefined,
   };
 }
 
 // Transform Project to Firestore document. Firestore rejects `undefined`, so we coerce
 // optional fields to `null` (or empty arrays / sensible defaults) here.
 function transformProjectToDb(project: Omit<Project, 'id'>): any {
-  return {
+  const sanitizedProject = removeUndefined({
     title: project.title,
+    client: project.client ?? null,
     description: project.description,
     detailedText: project.detailedText ?? null,
     tags: project.tags || [],
-    link: project.link ?? null,
+    link: normalizeProjectLink(project.link) ?? null,
+    previewVideoUrl: project.previewVideoUrl ?? null,
+    displayOrder: project.displayOrder ?? null,
     gridSize: project.gridSize || 'medium',
     imageFit: project.imageFit || 'cover',
     images: project.images || [],
@@ -83,6 +123,10 @@ function transformProjectToDb(project: Omit<Project, 'id'>): any {
       title: m.title ?? null,
     })),
     caseStudy: project.caseStudy ?? null,
+  });
+
+  return {
+    ...sanitizedProject,
     updatedAt: serverTimestamp(),
   };
 }
@@ -94,10 +138,11 @@ function transformPageSettings(docData: any): PageSettings {
     heroTitleFontSize: docData.heroTitleFontSize || '204px',
     heroQuote: docData.heroQuote || '',
     heroBackgroundImage: docData.heroBackgroundImage,
+    heroStats: Array.isArray(docData.heroStats) ? docData.heroStats : undefined,
     workSectionTitle: docData.workSectionTitle || 'Works',
     customSections: docData.customSections || [],
     footerLocation: docData.footerLocation || '',
-    cvUrl: docData.cvUrl,
+    cvUrl: normalizeCvUrl(docData.cvUrl),
     backgroundColor: docData.backgroundColor || '#ffffff',
     textColor: docData.textColor || '#000000',
     accentColor: docData.accentColor || '#000000',
@@ -112,10 +157,11 @@ function transformPageSettingsToDb(settings: PageSettings): any {
     heroTitleFontSize: settings.heroTitleFontSize,
     heroQuote: settings.heroQuote ?? '',
     heroBackgroundImage: settings.heroBackgroundImage ?? null,
+    heroStats: settings.heroStats || [],
     workSectionTitle: settings.workSectionTitle,
     customSections: settings.customSections || [],
     footerLocation: settings.footerLocation ?? '',
-    cvUrl: settings.cvUrl ?? null,
+    cvUrl: normalizeCvUrl(settings.cvUrl) ?? null,
     backgroundColor: settings.backgroundColor,
     textColor: settings.textColor,
     accentColor: settings.accentColor,
@@ -132,14 +178,8 @@ export function useProjects() {
   useEffect(() => {
     async function loadProjects() {
       try {
-        // Try loading from localStorage first
-        const localProjects = safeLocalStorageGet<Project[]>('projects');
-        if (localProjects) {
-          setProjects(localProjects);
-          console.log('✅ Loaded projects from localStorage (fallback mode)');
-        }
-
-        // Try loading from Firebase
+        // Firebase is the source of truth for public Works. localStorage is only
+        // a last-resort backup when Firebase cannot be reached.
         const projectsRef = collection(db, 'projects');
         const q = query(projectsRef, orderBy('updatedAt', 'desc'));
         const querySnapshot = await getDocs(q);
@@ -152,16 +192,19 @@ export function useProjects() {
         setProjects(loadedProjects);
         
         // Save to localStorage as backup
-        localStorage.setItem('projects', JSON.stringify(loadedProjects));
+        safeLocalStorageSet('projects', loadedProjects);
         
         console.log('✅ Loaded', loadedProjects.length, 'projects from Firebase');
       } catch (error: any) {
-        console.log('ℹ️ Using localStorage (Firebase not configured)');
+        console.warn('⚠️ Firebase project load failed; using localStorage backup:', error?.message || error);
         
         // Load from localStorage as fallback
         const localProjects = safeLocalStorageGet<Project[]>('projects');
         if (localProjects) {
-          setProjects(localProjects);
+          setProjects(localProjects.map((project) => ({
+            ...project,
+            link: normalizeProjectLink(project.link),
+          })));
         }
       } finally {
         setLoading(false);
@@ -182,26 +225,17 @@ export function useProjects() {
       const docRef = await addDoc(projectsRef, dbData);
       
       const newProject = transformProject(projectData, docRef.id);
-      const updatedProjects = [newProject, ...projects];
-      setProjects(updatedProjects);
-      
-      // Save to localStorage as backup
-      safeLocalStorageSet('projects', updatedProjects);
+      setProjects((currentProjects) => {
+        const updatedProjects = [newProject, ...currentProjects];
+        safeLocalStorageSet('projects', updatedProjects);
+        return updatedProjects;
+      });
       
       console.log('✅ Project added to Firebase:', docRef.id);
       return docRef;
     } catch (error: any) {
-      console.warn('⚠️ Firebase unavailable - using localStorage only:', error.message);
-      console.info('💡 To enable Firebase sync, configure Firestore security rules (see FIREBASE_SECURITY_RULES.md)');
-      toast.error(`Project save failed (saved locally only): ${error.message ?? 'unknown error'}`);
-
-      // Fallback to localStorage
-      const newProject = transformProject(projectData, Date.now().toString());
-      const updatedProjects = [newProject, ...projects];
-      setProjects(updatedProjects);
-      safeLocalStorageSet('projects', updatedProjects);
-
-      return { id: newProject.id };
+      console.error('❌ Project save failed:', error);
+      throw error;
     }
   };
 
@@ -215,26 +249,20 @@ export function useProjects() {
       await setDoc(projectRef, { ...dbData, createdAt: serverTimestamp() }, { merge: true });
 
       const updatedProject = transformProject(projectData, id);
-      const updatedProjects = projects.map(p => p.id === id ? updatedProject : p);
-      setProjects(updatedProjects);
-      
-      // Save to localStorage as backup
-      safeLocalStorageSet('projects', updatedProjects);
+      setProjects((currentProjects) => {
+        const projectAlreadyLoaded = currentProjects.some((project) => project.id === id);
+        const updatedProjects = projectAlreadyLoaded
+          ? currentProjects.map((project) => (project.id === id ? updatedProject : project))
+          : [updatedProject, ...currentProjects];
+        safeLocalStorageSet('projects', updatedProjects);
+        return updatedProjects;
+      });
       
       console.log('✅ Project updated in Firebase:', id);
       return updatedProject;
     } catch (error: any) {
-      console.warn('⚠️ Firebase unavailable - using localStorage only:', error.message);
-      console.info('💡 To enable Firebase sync, configure Firestore security rules (see FIREBASE_SECURITY_RULES.md)');
-      toast.error(`Project update failed (saved locally only): ${error.message ?? 'unknown error'}`);
-
-      // Fallback to localStorage
-      const updatedProject = transformProject(projectData, id);
-      const updatedProjects = projects.map(p => p.id === id ? updatedProject : p);
-      setProjects(updatedProjects);
-      safeLocalStorageSet('projects', updatedProjects);
-
-      return updatedProject;
+      console.error('❌ Project update failed:', error);
+      throw error;
     }
   };
 
@@ -261,7 +289,103 @@ export function useProjects() {
     }
   };
 
-  return { projects, loading, addProject, updateProject, deleteProject };
+  const updateProjectOrder = async (orderedProjects: Project[]) => {
+    try {
+      const batch = writeBatch(db);
+      orderedProjects.forEach((project, index) => {
+        const projectRef = doc(db, 'projects', project.id);
+        batch.set(projectRef, {
+          ...transformProjectToDb({
+            ...project,
+            displayOrder: index + 1,
+          }),
+          displayOrder: index + 1,
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+      });
+      await batch.commit();
+
+      setProjects((currentProjects) => {
+        const orderById = new Map(orderedProjects.map((project, index) => [project.id, index + 1]));
+        const reorderedProjectById = new Map(
+          orderedProjects.map((project, index) => [
+            project.id,
+            { ...project, displayOrder: index + 1 },
+          ]),
+        );
+        const mergedProjects = [
+          ...currentProjects.map((project) =>
+            reorderedProjectById.get(project.id) || {
+              ...project,
+              displayOrder: orderById.get(project.id) ?? project.displayOrder,
+            },
+          ),
+          ...orderedProjects
+            .filter((project) => !currentProjects.some((currentProject) => currentProject.id === project.id))
+            .map((project, index) => ({ ...project, displayOrder: index + 1 })),
+        ];
+        const updatedProjects = mergedProjects.filter(
+          (project, index, allProjects) => allProjects.findIndex((candidate) => candidate.id === project.id) === index,
+        );
+        safeLocalStorageSet('projects', updatedProjects);
+        return updatedProjects;
+      });
+    } catch (error: any) {
+      console.error('❌ Project reorder failed:', error);
+      throw error;
+    }
+  };
+
+  return { projects, loading, addProject, updateProject, deleteProject, updateProjectOrder };
+}
+
+export function useDeletedProjectIds() {
+  const [deletedProjectIds, setDeletedProjectIds] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadDeletedProjects() {
+      try {
+        const deletionsRef = collection(db, 'project_deletions');
+        const querySnapshot = await getDocs(deletionsRef);
+        const loadedIds = querySnapshot.docs.map((document) => document.id);
+
+        setDeletedProjectIds(loadedIds);
+        safeLocalStorageSet('deletedProjectIds', loadedIds);
+      } catch (error: any) {
+        console.warn('⚠️ Deleted project marker load failed; using localStorage backup:', error?.message || error);
+
+        const localDeletedIds = safeLocalStorageGet<string[]>('deletedProjectIds');
+        if (localDeletedIds) {
+          setDeletedProjectIds(localDeletedIds);
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadDeletedProjects();
+  }, []);
+
+  const hideProject = async (id: string) => {
+    const nextIds = Array.from(new Set([...deletedProjectIds, id]));
+
+    try {
+      const deletionRef = doc(db, 'project_deletions', id);
+      await setDoc(deletionRef, {
+        projectId: id,
+        deletedAt: serverTimestamp(),
+      }, { merge: true });
+    } catch (error: any) {
+      console.warn('⚠️ Could not persist deleted project marker to Firebase:', error?.message || error);
+      throw error;
+    }
+
+    setDeletedProjectIds(nextIds);
+    safeLocalStorageSet('deletedProjectIds', nextIds);
+  };
+
+  return { deletedProjectIds, loading, hideProject };
 }
 
 export function usePageSettings() {

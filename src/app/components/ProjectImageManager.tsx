@@ -4,7 +4,7 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Textarea } from "./ui/textarea";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collapsible";
-import { Trash2, Upload, Link2, Loader2, ChevronDown, Plus } from "lucide-react";
+import { Trash2, Upload, Link2, Loader2, ChevronDown, Plus, Star } from "lucide-react";
 import type { ProjectImage } from "../App";
 import { toast } from "sonner";
 import { uploadFile, deleteFileByUrl } from "../../lib/uploadFile";
@@ -96,30 +96,83 @@ export function ProjectImageManager({ images, onChange, maxImages = 10 }: Projec
     onChange(images.map((img, i) => (i === index ? { ...img, url } : img)));
   };
 
+  const handleMakeHero = (index: number) => {
+    if (index <= 0) return;
+    const nextImages = [...images];
+    const [selectedImage] = nextImages.splice(index, 1);
+    onChange([selectedImage, ...nextImages]);
+    toast.success("Hero image updated. Save changes to publish it.");
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <Label>Project Images ({images.length}/{maxImages})</Label>
+        <div>
+          <Label>Project Images ({images.length}/{maxImages})</Label>
+          <p className="mt-1 text-xs text-gray-500">
+            Image 1 is the project hero/cover. All other images appear in the project gallery.
+          </p>
+        </div>
         <span className="text-xs text-gray-500">Add up to {maxImages} images</span>
       </div>
 
       {/* Existing Images */}
       {images.length > 0 && (
         <div className="space-y-3">
-          {images.map((image, index) => (
-            <div key={index} className="border border-gray-200 rounded-lg p-4 bg-gray-50 space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-gray-700">Image {index + 1}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleRemoveImage(index)}
-                  className="text-red-600 hover:text-red-700 hover:bg-red-50 gap-1"
-                >
-                  <Trash2 size={14} />
-                  Remove
-                </Button>
+          {images.map((image, index) => {
+            const isHeroImage = index === 0;
+
+            return (
+            <div
+              key={index}
+              className={`space-y-4 rounded-lg border p-4 ${
+                isHeroImage
+                  ? "border-black bg-white shadow-sm"
+                  : "border-gray-200 bg-white"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+                    {isHeroImage ? (
+                      <>
+                        <Star size={16} className="fill-black text-black" />
+                        Hero image / Project cover
+                      </>
+                    ) : (
+                      `Gallery image ${index}`
+                    )}
+                  </span>
+                  <p className="mt-1 text-xs text-gray-500">
+                    {isHeroImage
+                      ? "Used on the Works card and at the top of the project page."
+                      : "Shown inside the project page after the hero."}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {!isHeroImage && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleMakeHero(index)}
+                      className="gap-1"
+                    >
+                      <Star size={14} />
+                      Make hero
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleRemoveImage(index)}
+                    className="text-red-600 hover:text-red-700 hover:bg-red-50 gap-1"
+                  >
+                    <Trash2 size={14} />
+                    Remove
+                  </Button>
+                </div>
               </div>
 
               <FirebaseImageUploader
@@ -127,25 +180,26 @@ export function ProjectImageManager({ images, onChange, maxImages = 10 }: Projec
                 onChange={(url) => handleUpdateUrl(index, url)}
                 folder="projects"
                 previewClassName="w-full aspect-video"
-                previewObjectFit="cover"
-                previewAlt={`Project image ${index + 1}`}
+                previewObjectFit={isHeroImage ? "cover" : "contain"}
+                previewAlt={isHeroImage ? "Project hero image" : `Project gallery image ${index}`}
               />
 
               <div>
                 <Label className="text-xs" htmlFor={`desc-${index}`}>
-                  Description
+                  {isHeroImage ? "Hero image description" : "Gallery image description"}
                 </Label>
                 <Textarea
                   id={`desc-${index}`}
                   value={image.description}
                   onChange={(e) => handleUpdateDescription(index, e.target.value)}
-                  placeholder="Describe this image..."
+                  placeholder={isHeroImage ? "Describe the project cover..." : "Describe this gallery image..."}
                   rows={2}
                   className="text-sm resize-none mt-1"
                 />
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -172,8 +226,8 @@ export function ProjectImageManager({ images, onChange, maxImages = 10 }: Projec
             }}
             className={`flex flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed px-4 py-10 text-center cursor-pointer transition-colors ${
               isDragging
-                ? "border-black bg-gray-50"
-                : "border-gray-300 hover:border-gray-400 hover:bg-gray-50"
+                ? "border-black bg-white"
+                : "border-gray-300 bg-white hover:border-gray-400"
             } ${isUploading ? "opacity-60 cursor-not-allowed" : ""}`}
           >
             <input

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
+  <title id="title">OwlDuet Labs logo construction</title>
+  <desc id="desc">Logo construction diagram showing mirrored owl-eye ring modules inspired by musical staff lines.</desc>
+  <rect width="1920" height="1080" fill="#FFFFFF"/>
+  <rect x="80" y="80" width="1760" height="920" fill="#0A0A0B"/>
+  <g transform="translate(190 150)">
+    <text x="0" y="0" fill="#B69656" font-family="IBM Plex Mono, SFMono-Regular, Menlo, monospace" font-size="22" letter-spacing="5">LOGO SYSTEM</text>
+    <text x="0" y="90" fill="#F7F3EC" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="72" font-weight="700" letter-spacing="-2">Five rings. Two voices.</text>
+    <text x="0" y="150" fill="#C9C5BC" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="28">Owl eyes built from musical notation lines.</text>
+  </g>
+  <g transform="translate(330 375)" fill="none">
+    <rect x="0" y="0" width="1260" height="420" fill="#111113" stroke="#2D2D31"/>
+    <g stroke="#3A3A3D" stroke-dasharray="10 12" stroke-width="2">
+      <line x1="120" y1="40" x2="120" y2="380"/>
+      <line x1="630" y1="40" x2="630" y2="380"/>
+      <line x1="1140" y1="40" x2="1140" y2="380"/>
+      <line x1="80" y1="210" x2="1180" y2="210"/>
+    </g>
+    <g transform="translate(280 110)" stroke="#B69656" stroke-width="17">
+      <circle cx="100" cy="100" r="88"/>
+      <circle cx="100" cy="100" r="66"/>
+      <circle cx="100" cy="100" r="44"/>
+      <circle cx="100" cy="100" r="22"/>
+    </g>
+    <g transform="translate(780 110)" stroke="#B69656" stroke-width="17">
+      <circle cx="100" cy="100" r="88"/>
+      <circle cx="100" cy="100" r="66"/>
+      <circle cx="100" cy="100" r="44"/>
+      <circle cx="100" cy="100" r="22"/>
+    </g>
+    <path d="M630 95 L690 325" stroke="#B69656" stroke-width="4"/>
+    <path d="M630 325 L570 95" stroke="#B69656" stroke-width="4"/>
+  </g>
+  <text x="330" y="890" fill="#C9C5BC" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="30">A precise mark system for human creativity working in duet with AI.</text>
+</svg>

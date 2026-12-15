@@ -1,0 +1,84 @@
+<!-- @dsCard group="Brand" viewport="1000x1400" subtitle="Wordmark, owl-eye rings mark, and lockups — three colorways" name="Logo System" -->
+<link rel="stylesheet" href="../styles.css">
+<style>
+  body { margin:0; padding:40px; background:var(--color-bg); font-family:var(--font-sans); }
+  h2 { font-size:13px; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; color:var(--color-text-dim); margin:0 0 16px 0; font-family:var(--font-mono); }
+  .block { margin-bottom:44px; }
+  .tiles { display:grid; grid-template-columns:repeat(3, 1fr); gap:16px; }
+  .tile { border-radius:2px; padding:24px; display:flex; align-items:center; justify-content:center; height:140px; }
+  .tile img { max-width:100%; max-height:100%; width:auto; height:auto; display:block; }
+  .on-black { background:#0A0A0B; }
+  .on-white { background:#F2F1EE; }
+  .tile-caption { font-family:var(--font-mono); font-size:10px; letter-spacing:0.04em; text-align:center; color:var(--color-text-faint); margin-top:8px; }
+  .tile-wrap { display:flex; flex-direction:column; }
+  .controls { display:flex; gap:8px; margin-bottom:36px; flex-wrap:wrap; }
+  .controls button { font-family:var(--font-mono); font-size:11px; letter-spacing:0.04em; text-transform:uppercase; color:var(--color-text-dim); background:transparent; border:1px solid var(--color-border); border-radius:2px; padding:8px 14px; cursor:pointer; }
+  .controls button.active { color:var(--color-bg); background:var(--color-accent); border-color:var(--color-accent); }
+  .tile-wrap.hidden-colorway { display:none; }
+</style>
+
+<div class="controls" id="colorway-controls">
+  <button data-colorway="all" class="active">All colorways</button>
+  <button data-colorway="Gold on black">Gold on black</button>
+  <button data-colorway="White on black">White on black</button>
+  <button data-colorway="Black on white">Black on white</button>
+</div>
+
+<div class="block">
+  <h2>Eyes mark</h2>
+  <div class="tiles">
+    <div class="tile-wrap"><div class="tile on-black"><img src="../assets/logo-system/eyes-mark.svg" alt="Gold on black"></div><div class="tile-caption">Gold on black</div></div>
+    <div class="tile-wrap"><div class="tile on-white"><img src="../assets/logo-system/eyes-mark-black.svg" alt="Black on white"></div><div class="tile-caption">Black on white</div></div>
+    <div class="tile-wrap"><div class="tile on-black"><img src="../assets/logo-system/eyes-mark-white.svg" alt="White on black"></div><div class="tile-caption">White on black</div></div>
+  </div>
+</div>
+
+<div class="block">
+  <h2>Wordmark</h2>
+  <div class="tiles">
+    <div class="tile-wrap"><div class="tile on-black"><img src="../assets/logo-system/wordmark.svg" alt="Gold on black"></div><div class="tile-caption">Gold on black</div></div>
+    <div class="tile-wrap"><div class="tile on-white"><img src="../assets/logo-system/wordmark-black.svg" alt="Black on white"></div><div class="tile-caption">Black on white</div></div>
+    <div class="tile-wrap"><div class="tile on-black"><img src="../assets/logo-system/wordmark-white.svg" alt="White on black"></div><div class="tile-caption">White on black</div></div>
+  </div>
+</div>
+
+<div class="block">
+  <h2>Horizontal lockup</h2>
+  <div class="tiles">
+    <div class="tile-wrap"><div class="tile on-black"><img src="../assets/logo-system/lockup-horizontal.svg" alt="Gold on black"></div><div class="tile-caption">Gold on black</div></div>
+    <div class="tile-wrap"><div class="tile on-white"><img src="../assets/logo-system/lockup-horizontal-black.svg" alt="Black on white"></div><div class="tile-caption">Black on white</div></div>
+    <div class="tile-wrap"><div class="tile on-black"><img src="../assets/logo-system/lockup-horizontal-white.svg" alt="White on black"></div><div class="tile-caption">White on black</div></div>
+  </div>
+</div>
+
+<div class="block">
+  <h2>Vertical lockup</h2>
+  <div class="tiles">
+    <div class="tile-wrap"><div class="tile on-black" style="height:200px;"><img src="../assets/logo-system/lockup-vertical.svg" alt="Gold on black"></div><div class="tile-caption">Gold on black</div></div>
+    <div class="tile-wrap"><div class="tile on-white" style="height:200px;"><img src="../assets/logo-system/lockup-vertical-black.svg" alt="Black on white"></div><div class="tile-caption">Black on white</div></div>
+    <div class="tile-wrap"><div class="tile on-black" style="height:200px;"><img src="../assets/logo-system/lockup-vertical-white.svg" alt="White on black"></div><div class="tile-caption">White on black</div></div>
+  </div>
+</div>
+
+<div class="block">
+  <h2>Eyes mark, enclosed</h2>
+  <div class="tiles">
+    <div class="tile-wrap"><div class="tile on-black" style="height:180px;"><img src="../assets/logo-system/eyes-mark-circle.svg" alt="Circle enclosure"></div><div class="tile-caption">Circle enclosure</div></div>
+    <div class="tile-wrap"><div class="tile on-black" style="height:180px;"><img src="../assets/logo-system/eyes-mark-square.svg" alt="Square enclosure"></div><div class="tile-caption">Square enclosure</div></div>
+  </div>
+</div>
+
+<script>
+  document.getElementById('colorway-controls').addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    this.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+    var pick = btn.dataset.colorway;
+    document.querySelectorAll('.tile-wrap').forEach(function (wrap) {
+      var caption = wrap.querySelector('.tile-caption').textContent;
+      var show = pick === 'all' || caption === pick || caption.indexOf('enclosure') !== -1;
+      wrap.classList.toggle('hidden-colorway', !show);
+    });
+  });
+</script>

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
+  <title id="title">OwlDuet Labs design system overview</title>
+  <desc id="desc">A dark brand system preview with OwlDuet Labs identity, color tokens, and concentric ring icon language.</desc>
+  <rect width="1920" height="1080" fill="#0A0A0B"/>
+  <rect x="80" y="80" width="1760" height="920" rx="0" fill="#101012" stroke="#262629"/>
+  <g transform="translate(150 154)">
+    <text x="0" y="0" fill="#B69656" font-family="IBM Plex Mono, SFMono-Regular, Menlo, monospace" font-size="24" letter-spacing="6">DESIGN SYSTEM</text>
+    <text x="0" y="92" fill="#F7F3EC" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="92" font-weight="700" letter-spacing="-4">OwlDuet Labs</text>
+    <text x="0" y="170" fill="#C9C5BC" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="34">Reproducible, on-device AI for professional audio.</text>
+  </g>
+  <g transform="translate(1260 170)" fill="none" stroke="#B69656" stroke-width="18">
+    <circle cx="110" cy="110" r="96"/>
+    <circle cx="110" cy="110" r="72"/>
+    <circle cx="110" cy="110" r="48"/>
+    <circle cx="110" cy="110" r="24"/>
+    <circle cx="300" cy="110" r="96"/>
+    <circle cx="300" cy="110" r="72"/>
+    <circle cx="300" cy="110" r="48"/>
+    <circle cx="300" cy="110" r="24"/>
+  </g>
+  <g transform="translate(150 430)">
+    <rect x="0" y="0" width="430" height="320" fill="#151517" stroke="#2D2D31"/>
+    <text x="38" y="62" fill="#B69656" font-family="IBM Plex Mono, SFMono-Regular, Menlo, monospace" font-size="18" letter-spacing="4">01 COLORS</text>
+    <rect x="38" y="104" width="96" height="96" fill="#0A0A0B" stroke="#3A3A3D"/>
+    <rect x="154" y="104" width="96" height="96" fill="#B69656"/>
+    <rect x="270" y="104" width="96" height="96" fill="#F4EFE5"/>
+    <text x="38" y="258" fill="#C9C5BC" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="26">Near-black lab palette</text>
+  </g>
+  <g transform="translate(620 430)">
+    <rect x="0" y="0" width="430" height="320" fill="#151517" stroke="#2D2D31"/>
+    <text x="38" y="62" fill="#B69656" font-family="IBM Plex Mono, SFMono-Regular, Menlo, monospace" font-size="18" letter-spacing="4">02 TYPE</text>
+    <text x="38" y="158" fill="#F7F3EC" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="56" font-weight="700">Inter</text>
+    <text x="38" y="226" fill="#B69656" font-family="DM Serif Display, Georgia, serif" font-size="54">DM Serif</text>
+  </g>
+  <g transform="translate(1090 430)">
+    <rect x="0" y="0" width="620" height="320" fill="#151517" stroke="#2D2D31"/>
+    <text x="38" y="62" fill="#B69656" font-family="IBM Plex Mono, SFMono-Regular, Menlo, monospace" font-size="18" letter-spacing="4">03 COMPONENTS</text>
+    <rect x="38" y="116" width="250" height="58" fill="#F4EFE5"/>
+    <text x="84" y="153" fill="#0A0A0B" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="700">REQUEST BRIEFING</text>
+    <rect x="320" y="116" width="220" height="58" fill="none" stroke="#B69656"/>
+    <text x="372" y="153" fill="#F4EFE5" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="18" font-weight="700">SECONDARY</text>
+    <rect x="38" y="220" width="502" height="54" fill="#0A0A0B" stroke="#3A3A3D"/>
+    <text x="62" y="254" fill="#77736A" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="18">you@company.com</text>
+  </g>
+  <text x="150" y="906" fill="#77736A" font-family="IBM Plex Mono, SFMono-Regular, Menlo, monospace" font-size="22" letter-spacing="5">LOGO · COLOR · TYPOGRAPHY · SPACING · ICONOGRAPHY · COMPONENTS · MOTION</text>
+</svg>

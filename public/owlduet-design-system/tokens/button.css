@@ -1,0 +1,33 @@
+/* Component tokens — Button family (layer 3: component)
+   Consumes primitives from colors.css / typography.css / spacing.css / motion.css.
+   Spec: components/core/Button.spec.md */
+:root {
+  /* Sizing — one height everywhere: every button in the system is 52px (compact retired in v1.1) */
+  --btn-height: 52px;
+  --btn-pad-x: 26px;
+  --btn-gap: 10px;              /* label ↔ icon */
+  --btn-icon-size: 18px;
+  --btn-radius: var(--radius-sm);
+  --btn-font-size: 14px;
+
+  /* Split button */
+  --btn-split-caret-width: 44px;
+
+  /* FAB */
+  --fab-size: 52px;
+  --fab-icon-size: 22px;
+  --fab-shadow: 0 8px 24px rgba(0,0,0,0.45), var(--shadow-btn-hover);
+
+  /* Loading */
+  --btn-spinner-size: 16px;
+  --btn-spinner-track: rgba(255,255,255,0.25);
+
+  /* Danger (tone) — dark label on fill mirrors the accent pattern.
+     #CE6155 fill: 5.15:1 vs #0A0A0B label · #D97B70 text: 6.6:1 on bg (WCAG AA) */
+  --color-danger: #CE6155;
+  --color-danger-hover: #D97B70;
+  --color-danger-text: #D97B70;
+  --color-danger-wash: rgba(206,97,85,0.08);
+  --color-danger-border: rgba(206,97,85,0.45);
+  --color-danger-shadow: rgba(206,97,85,0.25);
+}

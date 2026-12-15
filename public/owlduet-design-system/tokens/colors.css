@@ -1,0 +1,36 @@
+:root {
+  /* Surfaces */
+  --color-bg: #0A0A0B;
+  --color-surface: #0A0A0B;
+  --color-surface-raised: #111113;
+  --color-surface-form: #111113;
+
+  /* Borders / hairlines */
+  --color-border: rgba(255,255,255,0.12);
+  --color-border-subtle: rgba(255,255,255,0.08);
+  --color-border-strong: rgba(255,255,255,0.14);
+  --color-border-input: rgba(255,255,255,0.16);
+  --color-border-ghost-btn: rgba(255,255,255,0.2);
+
+  /* Brand / accent (gold) */
+  --color-accent: #B69656;
+  --color-accent-hover: #d1b06f;
+  --color-accent-wash: rgba(182,150,86,0.06);
+  --color-accent-border: rgba(182,150,86,0.4);
+  --color-accent-shadow: rgba(182,150,86,0.25);
+  --color-accent-shadow-strong: rgba(182,150,86,0.28);
+
+  /* Text */
+  --color-text-primary: #F2F1EE;
+  --color-text-strong: #E5E5E3;
+  --color-text-body: #A9AAAE;
+  --color-text-muted: #C4C5C8;
+  --color-text-dim: #8B8C90;
+  --color-text-nav: #B7B8BC;
+  --color-text-faint: #7D7E84; /* min 4.5:1 on bg and surface-raised (WCAG AA) */
+  --color-text-on-accent: #0A0A0B;
+
+  /* Page texture */
+  --grid-line-color: rgba(255,255,255,0.035);
+  --grid-size: 64px;
+}

@@ -1,0 +1,22 @@
+:root {
+  --duration-fast: 0.25s;
+  --duration-base: 0.3s;
+  --duration-slow: 0.35s;
+  --duration-slower: 0.4s;
+  --duration-reveal: 0.7s;
+  --duration-count: 1.4s;
+
+  --ease-out-expo: cubic-bezier(.16,1,.3,1);
+  --ease-standard: ease;
+
+  --lift-sm: -1px;
+  --lift-md: -4px;
+  --lift-lg: -6px;
+  --lift-btn: -3px;
+  --lift-btn-sm: -2px;
+  --scale-icon-hover: 1.12;
+
+  --shadow-card-hover: 0 8px 20px var(--color-accent-shadow);
+  --shadow-btn-hover: 0 10px 24px var(--color-accent-shadow-strong);
+  --shadow-form-hover: 0 20px 60px rgba(0,0,0,0.35);
+}

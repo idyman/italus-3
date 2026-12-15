@@ -1,5 +1,5 @@
 import type { Project, PageSettings, ProjectImage, TypographyItem, MotionItem, MockupItem, CustomSection, CaseStudy } from "../App";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth } from "../../lib/firebase";
@@ -8,8 +8,9 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Textarea } from "./ui/textarea";
 import { Card } from "./ui/card";
-import { LogOut, Plus, Pencil, Trash2, X, Save } from "lucide-react";
+import { Eye, LogOut, Plus, Pencil, Trash2, X, Save, Sparkles, GripVertical, FileUp } from "lucide-react";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
+import { IPhoneMockup } from "./iPhoneMockup";
 import { ProjectImageManager } from "./ProjectImageManager";
 import { HeroImageManager } from "./HeroImageManager";
 import { LogoManager } from "./LogoManager";
@@ -18,34 +19,214 @@ import { MotionManager } from "./MotionManager";
 import { MockupManager } from "./admin/MockupManager";
 import { CaseStudyManager } from "./admin/CaseStudyManager";
 import { CVUploader } from "./admin/CVUploader";
-import { TumblrImport } from "./admin/TumblrImport";
+import { BrandCaseStudyGenerator } from "./BrandCaseStudyGenerator";
+import { FirebaseVideoUploader } from "./admin/FirebaseVideoUploader";
 import { toast } from "sonner";
+import { getProjectTagClassName, getProjectTagStyle } from "./projectTagStyles";
+import { uploadFileToPath } from "../../lib/uploadFile";
+import { normalizeProjectLink } from "../../lib/projectLinks";
 
 interface AdminDashboardProps {
   projects: Project[];
+  firebaseProjectCount?: number;
   onLogout: () => void;
-  onAddProject: (project: Omit<Project, "id">) => void;
-  onUpdateProject: (id: string, project: Omit<Project, "id">) => void;
-  onDeleteProject: (id: string) => void;
+  onAddProject: (project: Omit<Project, "id">) => Promise<void>;
+  onAddGeneratedProject: (project: Omit<Project, "id">) => Promise<void>;
+  onUpdateProject: (id: string, project: Omit<Project, "id">) => Promise<void>;
+  onDeleteProject: (id: string) => Promise<void>;
+  onReorderProjects: (orderedProjects: Project[]) => Promise<void>;
+  onPreviewProject: (project: Project) => void;
+  onViewPortfolio: () => void;
   pageSettings: PageSettings;
   onUpdatePageSettings: (settings: PageSettings) => void;
 }
 
-type TabType = "projects" | "settings" | "import";
+type TabType = "projects" | "settings" | "generator";
+
+const HTML_PROJECT_ALLOWED_EXTENSIONS = [
+  "html",
+  "htm",
+  "css",
+  "js",
+  "mjs",
+  "json",
+  "txt",
+  "xml",
+  "svg",
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "mp4",
+  "webm",
+  "mov",
+  "mp3",
+  "wav",
+  "ogg",
+  "woff",
+  "woff2",
+  "pdf",
+];
+
+const DEFAULT_HERO_STATS = [
+  {
+    value: "10+ years",
+    label: "Years of professional experience in the fields of design and web development",
+  },
+  {
+    value: "7 trillion",
+    label: "Roughly estimated number of pixels moved and ideas discarded",
+  },
+  {
+    value: "9 cities",
+    label: "Number of cities I have lived in in recent years",
+  },
+  {
+    value: "4+ years",
+    label: "Experience working with Webflow",
+  },
+];
+
+function slugify(value: string): string {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "") || "html-project";
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function getFileRelativePath(file: File): string {
+  const withDirectory = (file as File & { webkitRelativePath?: string }).webkitRelativePath;
+  return (withDirectory || file.name).replace(/^\/+/, "");
+}
+
+function getProjectRelativePath(file: File, indexPath: string): string {
+  const filePath = getFileRelativePath(file);
+  const indexDirectory = indexPath.includes("/") ? indexPath.split("/").slice(0, -1).join("/") : "";
+  const normalized = indexDirectory && filePath.startsWith(`${indexDirectory}/`)
+    ? filePath.slice(indexDirectory.length + 1)
+    : filePath;
+
+  return normalized.replace(/^\.?\//, "");
+}
+
+function extensionForFileName(fileName: string): string {
+  return fileName.split(".").pop()?.toLowerCase() || "";
+}
+
+function isRewritableTextAsset(fileName: string): boolean {
+  return ["html", "htm", "css", "js", "mjs", "json", "txt", "xml"].includes(extensionForFileName(fileName));
+}
+
+function relativePathFromFile(fromFilePath: string, targetPath: string): string {
+  const fromParts = fromFilePath.split("/").slice(0, -1).filter(Boolean);
+  const targetParts = targetPath.split("/").filter(Boolean);
+
+  while (fromParts.length && targetParts.length && fromParts[0] === targetParts[0]) {
+    fromParts.shift();
+    targetParts.shift();
+  }
+
+  return [...fromParts.map(() => ".."), ...targetParts].join("/");
+}
+
+function rewriteAssetReferences(
+  html: string,
+  urlByRelativePath: Map<string, string>,
+  sourceRelativePath = "index.html",
+): string {
+  let rewritten = html;
+  const entries = Array.from(urlByRelativePath.entries()).sort((a, b) => b[0].length - a[0].length);
+
+  for (const [relativePath, url] of entries) {
+    const fromSource = relativePathFromFile(sourceRelativePath, relativePath);
+    const variants = new Set([
+      relativePath,
+      `./${relativePath}`,
+      fromSource,
+      fromSource.startsWith("../") ? fromSource : `./${fromSource}`,
+      relativePath.replace(/ /g, "%20"),
+      `./${relativePath.replace(/ /g, "%20")}`,
+      fromSource.replace(/ /g, "%20"),
+      fromSource.startsWith("../") ? fromSource.replace(/ /g, "%20") : `./${fromSource.replace(/ /g, "%20")}`,
+    ]);
+
+    for (const variant of variants) {
+      rewritten = rewritten.split(variant).join(url);
+    }
+  }
+
+  return rewritten;
+}
+
+function createHtmlProjectPreviewFile(title: string, description: string): File {
+  const safeTitle = escapeXml(title);
+  const safeDescription = escapeXml(description);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" role="img" aria-labelledby="title desc">
+  <title id="title">${safeTitle}</title>
+  <desc id="desc">${safeDescription}</desc>
+  <rect width="1920" height="1080" fill="#fff"/>
+  <rect x="72" y="72" width="1776" height="936" fill="#0A0A0B"/>
+  <text x="160" y="190" fill="#B69656" font-family="IBM Plex Mono, SFMono-Regular, Menlo, monospace" font-size="24" letter-spacing="6">HTML PROJECT</text>
+  <text x="160" y="330" fill="#F7F3EC" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="92" font-weight="700" letter-spacing="-4">${safeTitle}</text>
+  <text x="160" y="430" fill="#C9C5BC" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="34">${safeDescription}</text>
+  <rect x="160" y="570" width="460" height="76" fill="#F7F3EC"/>
+  <text x="210" y="620" fill="#0A0A0B" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif" font-size="22" font-weight="700">OPEN LIVE PAGE</text>
+  <g transform="translate(1280 318)" fill="none" stroke="#B69656" stroke-width="18">
+    <circle cx="110" cy="110" r="96"/>
+    <circle cx="110" cy="110" r="68"/>
+    <circle cx="110" cy="110" r="40"/>
+    <circle cx="300" cy="110" r="96"/>
+    <circle cx="300" cy="110" r="68"/>
+    <circle cx="300" cy="110" r="40"/>
+  </g>
+</svg>`;
+  return new File([svg], "portfolio-preview.svg", { type: "image/svg+xml" });
+}
 
 export function AdminDashboard({
   projects,
+  firebaseProjectCount,
   onLogout,
   onAddProject,
+  onAddGeneratedProject,
   onUpdateProject,
   onDeleteProject,
+  onReorderProjects,
+  onPreviewProject,
+  onViewPortfolio,
   pageSettings,
   onUpdatePageSettings,
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState<TabType>("projects");
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<Project | null>(null);
+  const [isSavingProject, setIsSavingProject] = useState(false);
+  const [deletingProjectIds, setDeletingProjectIds] = useState<Set<string>>(() => new Set());
+  const [draggedProjectId, setDraggedProjectId] = useState<string | null>(null);
+  const [dragOverProjectId, setDragOverProjectId] = useState<string | null>(null);
+  const [isSavingOrder, setIsSavingOrder] = useState(false);
+  const [isUploadingHtmlProject, setIsUploadingHtmlProject] = useState(false);
+  const saveInFlightRef = useRef(false);
+  const projectFormPanelRef = useRef<HTMLDivElement | null>(null);
   const [signedInEmail, setSignedInEmail] = useState<string | null>(auth.currentUser?.email ?? null);
+  const [htmlProjectForm, setHtmlProjectForm] = useState({
+    title: "",
+    client: "",
+    description: "",
+    tags: "Web Design, Design System, Product Design",
+    files: [] as File[],
+  });
 
   useEffect(() => {
     return onAuthStateChanged(auth, (user) => setSignedInEmail(user?.email ?? null));
@@ -54,10 +235,13 @@ export function AdminDashboard({
   // Project form data
   const [projectFormData, setProjectFormData] = useState({
     title: "",
+    client: "",
     description: "",
     detailedText: "",
     tags: "",
     link: "",
+    previewVideoUrl: "",
+    displayOrder: undefined as number | undefined,
     gridSize: "medium" as "small" | "medium" | "large",
     imageFit: "cover" as "cover" | "contain" | "cover-top" | "cover-center" | "cover-bottom",
     images: [] as ProjectImage[],
@@ -70,7 +254,9 @@ export function AdminDashboard({
   });
 
   // Project handlers
-  const submitProject = () => {
+  const submitProject = async () => {
+    if (saveInFlightRef.current) return;
+
     const title = projectFormData.title.trim();
     const description = projectFormData.description.trim();
     const parsedTags = projectFormData.tags
@@ -93,10 +279,13 @@ export function AdminDashboard({
 
     const projectData = {
       title,
+      client: projectFormData.client.trim() || undefined,
       description,
       detailedText: projectFormData.detailedText,
       tags: parsedTags,
-      link: projectFormData.link || undefined,
+      link: normalizeProjectLink(projectFormData.link),
+      previewVideoUrl: projectFormData.previewVideoUrl || undefined,
+      displayOrder: projectFormData.displayOrder,
       gridSize: projectFormData.gridSize,
       imageFit: projectFormData.imageFit,
       images: projectFormData.images,
@@ -108,28 +297,174 @@ export function AdminDashboard({
       caseStudy: projectFormData.caseStudy,
     };
 
-    if (editingProject) {
-      onUpdateProject(editingProject.id, projectData);
-      toast.success("Project updated");
-    } else {
-      onAddProject(projectData);
-      toast.success("Project created");
+    saveInFlightRef.current = true;
+    setIsSavingProject(true);
+    try {
+      if (editingProject) {
+        await onUpdateProject(editingProject.id, projectData);
+        toast.success("Project updated");
+      } else {
+        await onAddProject(projectData);
+        toast.success("Project created");
+      }
+      resetProjectForm();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      toast.error(`Project could not be saved: ${message}`);
+    } finally {
+      saveInFlightRef.current = false;
+      setIsSavingProject(false);
     }
   };
 
-  const handleProjectSubmit = (e: React.FormEvent) => {
+  const handleProjectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    submitProject();
+    await submitProject();
+  };
+
+  const handleHtmlProjectFilesChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setHtmlProjectForm((current) => ({
+      ...current,
+      files: Array.from(event.target.files || []),
+    }));
+  };
+
+  const handleHtmlProjectSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    const title = htmlProjectForm.title.trim();
+    const description = htmlProjectForm.description.trim();
+    const files = htmlProjectForm.files;
+    const tags = htmlProjectForm.tags
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+
+    if (!title) {
+      toast.error("HTML project title is required");
+      return;
+    }
+    if (!description) {
+      toast.error("Short description is required");
+      return;
+    }
+    if (tags.length === 0) {
+      toast.error("Add at least one tag");
+      return;
+    }
+    if (files.length === 0) {
+      toast.error("Choose the HTML project folder or files");
+      return;
+    }
+
+    const indexFile = files.find((file) => /(^|\/)index\.html?$/i.test(getFileRelativePath(file)));
+    if (!indexFile) {
+      toast.error('The upload must include an "index.html" file');
+      return;
+    }
+
+    setIsUploadingHtmlProject(true);
+    try {
+      const createdAt = Date.now();
+      const slug = `${slugify(title)}-${createdAt}`;
+      const indexPath = getFileRelativePath(indexFile);
+      const assetFiles = files.filter((file) => file !== indexFile);
+      const binaryAssetFiles = assetFiles.filter((file) => !isRewritableTextAsset(file.name));
+      const textAssetFiles = assetFiles.filter((file) => isRewritableTextAsset(file.name));
+      const urlByRelativePath = new Map<string, string>();
+
+      for (const file of binaryAssetFiles) {
+        const relativePath = getProjectRelativePath(file, indexPath);
+        const downloadUrl = await uploadFileToPath(file, `html-projects/${slug}/${relativePath}`, {
+          maxSizeBytes: 25 * 1024 * 1024,
+          allowedExtensions: HTML_PROJECT_ALLOWED_EXTENSIONS,
+        });
+        urlByRelativePath.set(relativePath, downloadUrl);
+      }
+
+      for (const file of textAssetFiles) {
+        const relativePath = getProjectRelativePath(file, indexPath);
+        const originalText = await file.text();
+        const rewrittenText = rewriteAssetReferences(originalText, urlByRelativePath, relativePath);
+        const rewrittenFile = new File([rewrittenText], file.name, { type: file.type || undefined });
+        const downloadUrl = await uploadFileToPath(rewrittenFile, `html-projects/${slug}/${relativePath}`, {
+          maxSizeBytes: 25 * 1024 * 1024,
+          allowedExtensions: HTML_PROJECT_ALLOWED_EXTENSIONS,
+        });
+        urlByRelativePath.set(relativePath, downloadUrl);
+      }
+
+      const originalHtml = await indexFile.text();
+      const rewrittenHtml = rewriteAssetReferences(originalHtml, urlByRelativePath);
+      const htmlFile = new File([rewrittenHtml], "index.html", { type: "text/html" });
+      const indexUrl = await uploadFileToPath(htmlFile, `html-projects/${slug}/index.html`, {
+        maxSizeBytes: 25 * 1024 * 1024,
+        allowedExtensions: ["html", "htm"],
+        defaultContentType: "text/html",
+      });
+      const previewFile = createHtmlProjectPreviewFile(title, description);
+      const previewUrl = await uploadFileToPath(previewFile, `html-projects/${slug}/portfolio-preview.svg`, {
+        maxSizeBytes: 1024 * 1024,
+        allowedExtensions: ["svg"],
+        defaultContentType: "image/svg+xml",
+      });
+
+      const projectData: Omit<Project, "id"> = {
+        title,
+        client: htmlProjectForm.client.trim() || undefined,
+        description,
+        detailedText: `Client: ${htmlProjectForm.client.trim() || title}
+Role: HTML Project / Web Design
+
+Uploaded from the admin HTML project importer. The local HTML files were copied to Firebase Storage and asset references were rewritten so the page can run from Firebase.
+
+Live page: ${indexUrl}`,
+        tags,
+        link: indexUrl,
+        displayOrder: -Date.now(),
+        gridSize: "large",
+        imageFit: "contain",
+        images: [
+          {
+            url: previewUrl,
+            description: `${title} HTML project preview.`,
+          },
+        ],
+        colors: [],
+        logos: [],
+        typography: [],
+        motion: [],
+        mockups: [],
+      };
+
+      await onAddProject(projectData);
+      setHtmlProjectForm({
+        title: "",
+        client: "",
+        description: "",
+        tags: "Web Design, Design System, Product Design",
+        files: [],
+      });
+      toast.success("HTML project uploaded and added to Works");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      toast.error(`HTML project upload failed: ${message}`);
+    } finally {
+      setIsUploadingHtmlProject(false);
+    }
   };
 
   const handleEditProject = (project: Project) => {
     setEditingProject(project);
     setProjectFormData({
       title: project.title,
+      client: project.client || "",
       description: project.description,
       detailedText: project.detailedText || "",
       tags: project.tags.join(", "),
-      link: project.link || "",
+      link: normalizeProjectLink(project.link) || "",
+      previewVideoUrl: project.previewVideoUrl || "",
+      displayOrder: project.displayOrder,
       gridSize: project.gridSize || "medium",
       imageFit: project.imageFit || "cover",
       images: project.images || [],
@@ -141,15 +476,21 @@ export function AdminDashboard({
       caseStudy: project.caseStudy || undefined,
     });
     setIsFormOpen(true);
+    window.setTimeout(() => {
+      projectFormPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 0);
   };
 
   const resetProjectForm = () => {
     setProjectFormData({
       title: "",
+      client: "",
       description: "",
       detailedText: "",
       tags: "",
       link: "",
+      previewVideoUrl: "",
+      displayOrder: undefined,
       gridSize: "medium",
       imageFit: "cover",
       images: [],
@@ -162,6 +503,8 @@ export function AdminDashboard({
     });
     setEditingProject(null);
     setIsFormOpen(false);
+    saveInFlightRef.current = false;
+    setIsSavingProject(false);
   };
 
   const handleTabChange = (tab: TabType) => {
@@ -170,10 +513,133 @@ export function AdminDashboard({
     resetProjectForm();
   };
 
+  const renderProjectPreview = (project: Project) => {
+    const mockupPreviews = project.mockups?.slice(0, 3) || [];
+
+    if (mockupPreviews.length > 0) {
+      return (
+        <div className="flex h-full items-end justify-center gap-2 bg-gradient-to-br from-gray-50 to-gray-200 p-4">
+          {mockupPreviews.map((mockup, index) => (
+            <IPhoneMockup
+              key={`${mockup.id || mockup.imageUrl}-admin-preview-${index}`}
+              screenImage={mockup.imageUrl}
+              alt={mockup.title || `${project.title} screen ${index + 1}`}
+              className="h-[170px] w-[82px]"
+              frameClassName="origin-top-left scale-[0.23]"
+            />
+          ))}
+        </div>
+      );
+    }
+
+    if (project.previewVideoUrl) {
+      return (
+        <video
+          src={project.previewVideoUrl}
+          poster={project.images?.[0]?.url}
+          muted
+          playsInline
+          loop
+          autoPlay
+          preload="metadata"
+          className="h-full w-full object-cover"
+        />
+      );
+    }
+
+    if (project.images?.[0]?.url) {
+      return (
+        <ImageWithFallback
+          src={project.images[0].url}
+          alt={project.title}
+          className="h-full w-full object-cover"
+        />
+      );
+    }
+
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-gray-400">
+        No preview media
+      </div>
+    );
+  };
+
+  const handleDeleteClick = async (project: Project) => {
+    if (deletingProjectIds.has(project.id)) return;
+    if (!confirm("Are you sure you want to delete this project? This action cannot be undone.")) return;
+
+    setDeletingProjectIds((current) => {
+      const next = new Set(current);
+      next.add(project.id);
+      return next;
+    });
+
+    try {
+      await onDeleteProject(project.id);
+      if (editingProject?.id === project.id) resetProjectForm();
+    } catch (error) {
+      console.warn("Project delete failed:", error);
+    } finally {
+      setDeletingProjectIds((current) => {
+        const next = new Set(current);
+        next.delete(project.id);
+        return next;
+      });
+    }
+  };
+
+  const handleProjectDrop = async (targetProjectId: string) => {
+    if (!draggedProjectId || draggedProjectId === targetProjectId || isSavingOrder) {
+      setDraggedProjectId(null);
+      setDragOverProjectId(null);
+      return;
+    }
+
+    const draggedIndex = projects.findIndex((project) => project.id === draggedProjectId);
+    const targetIndex = projects.findIndex((project) => project.id === targetProjectId);
+
+    if (draggedIndex === -1 || targetIndex === -1) {
+      setDraggedProjectId(null);
+      setDragOverProjectId(null);
+      return;
+    }
+
+    const reorderedProjects = [...projects];
+    const [draggedProject] = reorderedProjects.splice(draggedIndex, 1);
+    reorderedProjects.splice(targetIndex, 0, draggedProject);
+
+    setIsSavingOrder(true);
+    try {
+      await onReorderProjects(reorderedProjects);
+      toast.success("Project order updated");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      toast.error(`Project order could not be saved: ${message}`);
+    } finally {
+      setIsSavingOrder(false);
+      setDraggedProjectId(null);
+      setDragOverProjectId(null);
+    }
+  };
+
   // CV URL Handler - Users paste CV URL instead of uploading
   const handleCVUrlUpdate = (url: string) => {
     onUpdatePageSettings({ ...pageSettings, cvUrl: url });
     toast.success('CV URL updated successfully!');
+  };
+
+  const updateHeroStat = (index: number, field: "value" | "label", value: string) => {
+    const currentStats = pageSettings.heroStats?.length ? pageSettings.heroStats : DEFAULT_HERO_STATS;
+    const nextStats = Array.from({ length: 4 }, (_, statIndex) => ({
+      ...(currentStats[statIndex] || DEFAULT_HERO_STATS[statIndex]),
+    }));
+
+    nextStats[index] = {
+      ...nextStats[index],
+      [field]: value,
+    };
+
+    onUpdatePageSettings({ ...pageSettings, heroStats: nextStats });
   };
 
 
@@ -181,7 +647,7 @@ export function AdminDashboard({
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
       <header className="bg-white border-b-2 border-gray-200 sticky top-0 z-10 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex justify-between items-center">
+        <div className="max-w-7xl mx-auto flex flex-col items-start justify-between gap-4 px-4 py-4 sm:px-6 sm:py-5 md:flex-row md:items-center">
           <h1 
             style={{
               fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif",
@@ -193,9 +659,9 @@ export function AdminDashboard({
           >
             Admin Dashboard
           </h1>
-          <div className="flex gap-3 items-center">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:gap-3 md:w-auto md:justify-end">
             <div
-              className={`px-3 py-2 rounded-md border-2 text-xs font-medium ${
+              className={`max-w-full truncate rounded-md border-2 px-3 py-2 text-xs font-medium ${
                 signedInEmail
                   ? "bg-green-50 border-green-300 text-green-800"
                   : "bg-red-50 border-red-300 text-red-800"
@@ -206,17 +672,15 @@ export function AdminDashboard({
               {signedInEmail ? (
                 <>
                   <span className="opacity-60 mr-1">Signed in:</span>
-                  <span className="font-semibold">{signedInEmail}</span>
+                    <span className="font-semibold">{signedInEmail}</span>
                 </>
               ) : (
                 "⚠️ Not signed in — uploads will fail"
               )}
             </div>
             <button
-              onClick={() => {
-                window.location.href = window.location.origin;
-              }}
-              className="px-6 py-2.5 bg-white border-2 border-gray-300 hover:border-gray-400 hover:bg-gray-50 transition-all rounded-md"
+              onClick={onViewPortfolio}
+              className="liquid-glass-button liquid-glass-button-dark rounded-full px-6 py-2.5 transition-all"
               style={{
                 fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
                 fontSize: '15px',
@@ -228,7 +692,7 @@ export function AdminDashboard({
             </button>
             <button 
               onClick={onLogout}
-              className="px-6 py-2.5 bg-black text-white border-2 border-black hover:bg-gray-900 transition-all flex items-center gap-2 rounded-md"
+              className="liquid-glass-button liquid-glass-button-primary flex items-center gap-2 rounded-full px-6 py-2.5 text-white transition-all"
               style={{
                 fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
                 fontSize: '15px',
@@ -279,33 +743,139 @@ export function AdminDashboard({
             Page Settings
           </button>
           <button
-            onClick={() => handleTabChange("import")}
-            className={`px-8 py-4 border-b-4 transition-all ${
-              activeTab === "import"
+            onClick={() => handleTabChange("generator")}
+            className={`px-8 py-4 border-b-4 transition-all flex items-center gap-2 ${
+              activeTab === "generator"
                 ? "border-black text-black bg-gray-50 font-semibold"
                 : "border-transparent text-gray-500 hover:text-black hover:bg-gray-50"
             }`}
             style={{
               fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
               fontSize: '16px',
-              fontWeight: activeTab === "import" ? 600 : 400,
+              fontWeight: activeTab === "generator" ? 600 : 400,
               letterSpacing: '-0.01em'
             }}
           >
-            Import old site
+            <Sparkles size={17} />
+            Case Study Generator
           </button>
         </div>
 
-        {activeTab === "import" && <TumblrImport projects={projects} />}
+        {activeTab === "generator" && (
+          <BrandCaseStudyGenerator
+            embedded
+            onCreateProject={onAddGeneratedProject}
+            onProjectCreated={onViewPortfolio}
+          />
+        )}
 
         {/* Projects Tab */}
         {activeTab === "projects" && (
           <>
+            <form
+              onSubmit={handleHtmlProjectSubmit}
+              className="mb-8 border-2 border-gray-200 bg-white p-5 shadow-sm sm:p-6"
+            >
+              <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <h2
+                    className="mb-2 flex items-center gap-2"
+                    style={{
+                      fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', system-ui, sans-serif",
+                      fontSize: '22px',
+                      lineHeight: 1.2,
+                      fontWeight: 700,
+                      letterSpacing: '-0.02em'
+                    }}
+                  >
+                    <FileUp size={22} />
+                    Add HTML Project
+                  </h2>
+                  <p className="max-w-2xl text-sm leading-relaxed text-gray-600">
+                    Upload a local HTML project folder. Include an index.html file and its assets. The importer uploads the files to Firebase Storage, rewrites local asset links, and creates a Works project.
+                  </p>
+                </div>
+                {htmlProjectForm.files.length > 0 && (
+                  <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-700">
+                    {htmlProjectForm.files.length} files selected
+                  </span>
+                )}
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Label htmlFor="html-project-title" className="mb-2 block text-sm font-semibold">Project title *</Label>
+                    <Input
+                      id="html-project-title"
+                      value={htmlProjectForm.title}
+                      onChange={(event) => setHtmlProjectForm((current) => ({ ...current, title: event.target.value }))}
+                      placeholder="Owlduet Design System"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="html-project-client" className="mb-2 block text-sm font-semibold">Client</Label>
+                    <Input
+                      id="html-project-client"
+                      value={htmlProjectForm.client}
+                      onChange={(event) => setHtmlProjectForm((current) => ({ ...current, client: event.target.value }))}
+                      placeholder="Client name"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label htmlFor="html-project-description" className="mb-2 block text-sm font-semibold">Short description *</Label>
+                    <Textarea
+                      id="html-project-description"
+                      value={htmlProjectForm.description}
+                      onChange={(event) => setHtmlProjectForm((current) => ({ ...current, description: event.target.value }))}
+                      placeholder="A short portfolio description for this HTML project."
+                      rows={3}
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Label htmlFor="html-project-tags" className="mb-2 block text-sm font-semibold">Tags *</Label>
+                    <Input
+                      id="html-project-tags"
+                      value={htmlProjectForm.tags}
+                      onChange={(event) => setHtmlProjectForm((current) => ({ ...current, tags: event.target.value }))}
+                      placeholder="Web Design, Design System, Product Design"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col justify-between gap-4 rounded-md border-2 border-dashed border-gray-300 bg-gray-50 p-5">
+                  <div>
+                    <Label htmlFor="html-project-files" className="mb-3 block text-sm font-semibold">HTML project folder *</Label>
+                    <input
+                      id="html-project-files"
+                      type="file"
+                      multiple
+                      webkitdirectory=""
+                      directory=""
+                      onChange={handleHtmlProjectFilesChange}
+                      className="block w-full cursor-pointer rounded-md border-2 border-gray-300 bg-white px-3 py-2 text-sm file:mr-4 file:rounded-md file:border-0 file:bg-black file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white"
+                    />
+                    <p className="mt-3 text-xs leading-relaxed text-gray-500">
+                      Choose the project folder, not only the HTML file. The folder must contain index.html.
+                    </p>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={isUploadingHtmlProject}
+                    className="liquid-glass-button liquid-glass-button-primary w-fit rounded-full font-semibold text-white transition-all disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <FileUp className="h-4 w-4" />
+                    {isUploadingHtmlProject ? "Uploading..." : "Upload HTML Project"}
+                  </button>
+                </div>
+              </div>
+            </form>
+
             {/* Add Project Button */}
-            <div className="mb-8">
+            <div className="mb-8 flex flex-wrap gap-3">
               <button
                 onClick={() => setIsFormOpen(true)}
-                className="px-8 py-4 bg-black text-white hover:bg-gray-900 transition-all flex items-center gap-3 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-black rounded-md shadow-md hover:shadow-lg"
+                className="liquid-glass-button liquid-glass-button-primary flex items-center gap-3 rounded-full px-8 py-4 text-white transition-all disabled:cursor-not-allowed disabled:opacity-40"
                 disabled={isFormOpen}
                 style={{
                   fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
@@ -322,6 +892,7 @@ export function AdminDashboard({
             {/* Project Form */}
             {isFormOpen && (
               <motion.div
+                ref={projectFormPanelRef}
                 initial={{ opacity: 0, y: -20 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="mb-12"
@@ -390,32 +961,64 @@ export function AdminDashboard({
                         </div>
 
                         <div>
-                          <Label htmlFor="link" className="text-sm font-semibold mb-2 block">Project Link (Optional)</Label>
+                          <Label htmlFor="client" className="text-sm font-semibold mb-2 block">Client / Company</Label>
                           <Input
-                            id="link"
-                            value={projectFormData.link}
+                            id="client"
+                            value={projectFormData.client}
                             onChange={(e) =>
-                              setProjectFormData({ ...projectFormData, link: e.target.value })
+                              setProjectFormData({ ...projectFormData, client: e.target.value })
                             }
-                            placeholder="https://project-url.com"
+                            placeholder="Client or brand name"
                             className="text-base"
                           />
                         </div>
                       </div>
 
                       <div>
-                        <Label htmlFor="description" className="text-sm font-semibold mb-2 block">Short Description *</Label>
-                        <Textarea
-                          id="description"
-                          value={projectFormData.description}
+                        <Label htmlFor="link" className="text-sm font-semibold mb-2 block">Project Link (Optional)</Label>
+                        <Input
+                          id="link"
+                          value={projectFormData.link}
                           onChange={(e) =>
-                            setProjectFormData({ ...projectFormData, description: e.target.value })
+                            setProjectFormData({ ...projectFormData, link: e.target.value })
                           }
-                          placeholder="Brief description for project card"
-                          rows={3}
+                          placeholder="https://project-url.com"
                           className="text-base"
-                          required
                         />
+                      </div>
+
+                      <div className="grid md:grid-cols-2 gap-6">
+                        <div>
+                          <Label htmlFor="description" className="text-sm font-semibold mb-2 block">Short Description *</Label>
+                          <Textarea
+                            id="description"
+                            value={projectFormData.description}
+                            onChange={(e) =>
+                              setProjectFormData({ ...projectFormData, description: e.target.value })
+                            }
+                            placeholder="Brief description for project card"
+                            rows={3}
+                            className="text-base"
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <Label htmlFor="tags" className="text-sm font-semibold mb-2 block">Tags *</Label>
+                          <Input
+                            id="tags"
+                            value={projectFormData.tags}
+                            onChange={(e) =>
+                              setProjectFormData({ ...projectFormData, tags: e.target.value })
+                            }
+                            placeholder="Brand Identity, UX/UI, Campaign"
+                            className="text-base"
+                            required
+                          />
+                          <p className="text-xs text-gray-500 mt-2">
+                            Separate tags with commas
+                          </p>
+                        </div>
                       </div>
 
                       <div>
@@ -432,23 +1035,6 @@ export function AdminDashboard({
                         />
                         <p className="text-xs text-gray-500 mt-2">
                           This text appears on the project detail page
-                        </p>
-                      </div>
-
-                      <div>
-                        <Label htmlFor="tags" className="text-sm font-semibold mb-2 block">Tags *</Label>
-                        <Input
-                          id="tags"
-                          value={projectFormData.tags}
-                          onChange={(e) =>
-                            setProjectFormData({ ...projectFormData, tags: e.target.value })
-                          }
-                          placeholder="React, Design, Web Development"
-                          className="text-base"
-                          required
-                        />
-                        <p className="text-xs text-gray-500 mt-2">
-                          Separate tags with commas
                         </p>
                       </div>
                     </div>
@@ -470,7 +1056,7 @@ export function AdminDashboard({
                       {/* Multi-Image Manager */}
                       <div>
                         <Label className="text-sm font-semibold mb-3 block">
-                          Project Images (up to 10)
+                          Project Hero + Gallery Images (up to 10)
                           {projectFormData.images.length > 0 && (
                             <span className="ml-3 text-sm font-normal text-green-600 bg-green-50 px-3 py-1 rounded-full">
                               ✓ {projectFormData.images.length} image{projectFormData.images.length !== 1 ? 's' : ''} added
@@ -481,13 +1067,26 @@ export function AdminDashboard({
                           images={projectFormData.images}
                           onChange={(images) => {
                             console.log('🔄 [AdminDashboard] Images updated in form:', images);
-                            console.log('🔄 [AdminDashboard] Before state update:', projectFormData.images);
-                            const newFormData = { ...projectFormData, images };
-                            console.log('🔄 [AdminDashboard] New form data:', newFormData);
-                            setProjectFormData(newFormData);
+                            setProjectFormData((current) => ({ ...current, images }));
                             console.log('✅ [AdminDashboard] State update called');
                           }}
                         />
+                      </div>
+
+                      <div>
+                        <Label className="text-sm font-semibold mb-3 block">
+                          Hero Preview Video (Optional)
+                        </Label>
+                        <FirebaseVideoUploader
+                          value={projectFormData.previewVideoUrl}
+                          onChange={(previewVideoUrl) =>
+                            setProjectFormData((current) => ({ ...current, previewVideoUrl }))
+                          }
+                          disabled={isSavingProject}
+                        />
+                        <p className="mt-2 text-xs text-gray-500">
+                          Replaces the first image in the project page hero. After uploading media, click Save Changes so the live website gets the new URL.
+                        </p>
                       </div>
 
                       {/* Mockup Manager */}
@@ -504,7 +1103,7 @@ export function AdminDashboard({
                           mockups={projectFormData.mockups}
                           onChange={(mockups) => {
                             console.log('🔄 Mockups updated in form:', mockups);
-                            setProjectFormData({ ...projectFormData, mockups });
+                            setProjectFormData((current) => ({ ...current, mockups }));
                           }}
                         />
                       </div>
@@ -590,7 +1189,7 @@ export function AdminDashboard({
                         <LogoManager
                           logos={projectFormData.logos}
                           onChange={(logos) =>
-                            setProjectFormData({ ...projectFormData, logos })
+                            setProjectFormData((current) => ({ ...current, logos }))
                           }
                         />
                       </div>
@@ -601,7 +1200,7 @@ export function AdminDashboard({
                         <TypographyManager
                           typography={projectFormData.typography}
                           onChange={(typography) =>
-                            setProjectFormData({ ...projectFormData, typography })
+                            setProjectFormData((current) => ({ ...current, typography }))
                           }
                         />
                       </div>
@@ -612,7 +1211,7 @@ export function AdminDashboard({
                         <MotionManager
                           motion={projectFormData.motion}
                           onChange={(motion) =>
-                            setProjectFormData({ ...projectFormData, motion })
+                            setProjectFormData((current) => ({ ...current, motion }))
                           }
                         />
                       </div>
@@ -635,7 +1234,7 @@ export function AdminDashboard({
                       <CaseStudyManager
                         caseStudy={projectFormData.caseStudy}
                         onChange={(caseStudy) =>
-                          setProjectFormData({ ...projectFormData, caseStudy })
+                          setProjectFormData((current) => ({ ...current, caseStudy }))
                         }
                       />
                     </div>
@@ -656,7 +1255,7 @@ export function AdminDashboard({
 
                       <div className="grid md:grid-cols-2 gap-6">
                         <div>
-                          <Label htmlFor="gridSize" className="text-sm font-semibold mb-2 block">Grid Size</Label>
+                          <Label htmlFor="gridSize" className="text-sm font-semibold mb-2 block">Tile Size on Works</Label>
                           <select
                             id="gridSize"
                             value={projectFormData.gridSize}
@@ -672,6 +1271,9 @@ export function AdminDashboard({
                             <option value="medium">Medium</option>
                             <option value="large">Large</option>
                           </select>
+                          <p className="mt-2 text-xs text-gray-500">
+                            Controls whether this project appears as a small, medium, or big tile. Visuals stay HD 16:9.
+                          </p>
                         </div>
 
                         <div>
@@ -698,22 +1300,32 @@ export function AdminDashboard({
                     </div>
 
                     {/* Form Actions */}
-                    <div className="flex gap-4 pt-8 border-t-2 border-gray-200">
+                    <div className="flex flex-wrap gap-3 border-t-2 border-gray-200 pt-8 sm:gap-4">
                       <button 
                         type="submit"
-                        className="px-10 py-4 bg-black text-white hover:bg-gray-900 transition-all rounded-md shadow-md hover:shadow-lg font-semibold"
+                        disabled={isSavingProject}
+                        className="liquid-glass-button liquid-glass-button-primary rounded-full px-10 py-4 font-semibold text-white transition-all"
                         style={{
                           fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
                           fontSize: '16px',
                           letterSpacing: '-0.01em'
                         }}
                       >
-                        {editingProject ? "Save Changes" : "Create Project"}
+                        {isSavingProject
+                          ? "Saving..."
+                          : editingProject
+                          ? "Save Changes"
+                          : "Create Project"}
                       </button>
+                      {editingProject && (
+                        <p className="flex max-w-sm items-center text-sm leading-relaxed text-gray-500">
+                          Uploaded images appear on the public website after this save completes.
+                        </p>
+                      )}
                       <button 
                         type="button"
                         onClick={resetProjectForm}
-                        className="px-10 py-4 border-2 border-gray-300 hover:border-gray-400 hover:bg-gray-50 transition-all rounded-md font-medium"
+                        className="liquid-glass-button liquid-glass-button-dark rounded-full px-10 py-4 font-medium transition-all"
                         style={{
                           fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
                           fontSize: '16px',
@@ -726,11 +1338,11 @@ export function AdminDashboard({
                   </form>
 
                   {/* Sticky Floating Save Button */}
-                  <div className="fixed bottom-8 right-8 z-50 flex gap-3">
+                  <div className="fixed bottom-4 left-4 right-4 z-50 flex justify-end gap-2 sm:bottom-8 sm:left-auto sm:right-8 sm:gap-3">
                     <button 
                       type="button"
                       onClick={resetProjectForm}
-                      className="px-6 py-3.5 bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-gray-400 transition-all shadow-xl rounded-md font-medium"
+                      className="liquid-glass-button liquid-glass-button-dark rounded-full px-6 py-3.5 font-medium transition-all"
                       style={{
                         fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
                         fontSize: '15px',
@@ -742,7 +1354,8 @@ export function AdminDashboard({
                     <button
                       type="submit"
                       form="project-form"
-                      className="px-8 py-3.5 bg-black text-white hover:bg-gray-900 transition-all shadow-xl hover:shadow-2xl flex items-center gap-3 rounded-md font-semibold"
+                      disabled={isSavingProject}
+                      className="liquid-glass-button liquid-glass-button-primary flex items-center gap-3 rounded-full px-8 py-3.5 font-semibold text-white transition-all"
                       style={{
                         fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
                         fontSize: '15px',
@@ -750,7 +1363,11 @@ export function AdminDashboard({
                       }}
                     >
                       <Save className="w-5 h-5" />
-                      {editingProject ? "Save Changes" : "Save Project"}
+                      {isSavingProject
+                        ? "Saving..."
+                        : editingProject
+                        ? "Save Changes"
+                        : "Save Project"}
                     </button>
                   </div>
                 </div>
@@ -771,6 +1388,15 @@ export function AdminDashboard({
               >
                 Your Projects <span className="text-gray-400 font-normal">({projects.length})</span>
               </h2>
+              {typeof firebaseProjectCount === "number" && firebaseProjectCount !== projects.length && (
+                <p className="mb-5 rounded-md border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+                  Showing {projects.length} public projects, including {projects.length - firebaseProjectCount} imported portfolio projects.
+                </p>
+              )}
+              <p className="mb-5 text-sm text-gray-500">
+                Drag project cards to reorder the Works grid. The new order saves automatically.
+                {isSavingOrder && <span className="ml-2 text-blue-600">Saving order...</span>}
+              </p>
 
               {projects.length === 0 ? (
                 <div className="border-2 border-dashed border-gray-300 rounded-lg p-16 text-center bg-white">
@@ -792,33 +1418,69 @@ export function AdminDashboard({
                 </div>
               ) : (
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {projects.map((project) => (
-                    <motion.div
-                      key={project.id}
-                      initial={{ opacity: 0, scale: 0.95 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ duration: 0.3 }}
-                    >
-                      <div className="border-2 border-gray-200 rounded-lg overflow-hidden hover:shadow-lg hover:border-gray-300 transition-all bg-white">
-                        <div className="aspect-video bg-gray-100 overflow-hidden">
-                          <ImageWithFallback
-                            src={project.images?.[0]?.url || ""}
-                            alt={project.title}
-                            className="w-full h-full object-cover"
-                          />
-                        </div>
-                        <div className="p-5">
-                          <h3 
-                            className="mb-2"
-                            style={{
-                              fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
-                              fontSize: '17px',
-                              fontWeight: 600,
-                              letterSpacing: '-0.01em'
-                            }}
-                          >
-                            {project.title}
-                          </h3>
+	                  {projects.map((project, index) => (
+	                    <motion.div
+	                      key={project.id}
+                        draggable={!isSavingOrder}
+                        onDragStart={(event) => {
+                          event.dataTransfer.effectAllowed = "move";
+                          event.dataTransfer.setData("text/plain", project.id);
+                          setDraggedProjectId(project.id);
+                        }}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = "move";
+                          setDragOverProjectId(project.id);
+                        }}
+                        onDragLeave={() => {
+                          setDragOverProjectId((current) => (current === project.id ? null : current));
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          void handleProjectDrop(project.id);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedProjectId(null);
+                          setDragOverProjectId(null);
+                        }}
+	                      initial={{ opacity: 0, scale: 0.95 }}
+	                      animate={{ opacity: 1, scale: 1 }}
+	                      transition={{ duration: 0.3 }}
+                        className={draggedProjectId === project.id ? "opacity-50" : ""}
+	                    >
+	                      <div className={`border-2 rounded-lg overflow-hidden hover:shadow-lg transition-all bg-white ${
+                          dragOverProjectId === project.id && draggedProjectId !== project.id
+                            ? "border-blue-400 shadow-lg"
+                            : "border-gray-200 hover:border-gray-300"
+                        }`}>
+	                        <div className="aspect-video bg-white overflow-hidden">
+	                          {renderProjectPreview(project)}
+	                        </div>
+	                        <div className="p-5">
+                            <div className="mb-2 flex items-start gap-3">
+                              <div
+                                className="mt-0.5 flex h-8 w-8 shrink-0 cursor-grab items-center justify-center rounded-md border border-gray-200 text-gray-400 active:cursor-grabbing"
+                                title="Drag to reorder"
+                              >
+                                <GripVertical size={16} />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.12em] text-gray-400">
+                                  #{index + 1}
+                                </p>
+                                <h3 
+                                  className="mb-2"
+                                  style={{
+                                    fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
+                                    fontSize: '17px',
+                                    fontWeight: 600,
+                                    letterSpacing: '-0.01em'
+                                  }}
+                                >
+                                  {project.title}
+                                </h3>
+                              </div>
+                            </div>
                           <p 
                             className="mb-4 line-clamp-2"
                             style={{
@@ -834,8 +1496,9 @@ export function AdminDashboard({
                             {project.tags.slice(0, 3).map((tag) => (
                               <span
                                 key={tag}
-                                className="px-2.5 py-1 bg-gray-100 text-gray-700 rounded text-xs font-medium"
+                                className={`rounded-full border px-2.5 py-1 text-xs font-medium ${getProjectTagClassName(tag)}`}
                                 style={{
+                                  ...getProjectTagStyle(tag),
                                   fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif"
                                 }}
                               >
@@ -845,8 +1508,19 @@ export function AdminDashboard({
                           </div>
                           <div className="flex gap-2">
                             <button
+                              onClick={() => onPreviewProject(project)}
+                              className="liquid-glass-button liquid-glass-button-dark flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2.5 font-medium transition-all"
+                              style={{
+                                fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
+                                fontSize: '14px'
+                              }}
+                            >
+                              <Eye size={16} />
+                              Preview
+                            </button>
+                            <button
                               onClick={() => handleEditProject(project)}
-                              className="flex-1 px-4 py-2.5 border-2 border-gray-300 hover:border-black hover:bg-black hover:text-white transition-all flex items-center gap-2 justify-center font-medium rounded-md"
+                              className="liquid-glass-button liquid-glass-button-dark flex flex-1 items-center justify-center gap-2 rounded-full px-4 py-2.5 font-medium transition-all"
                               style={{
                                 fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
                                 fontSize: '14px'
@@ -855,17 +1529,10 @@ export function AdminDashboard({
                               <Pencil size={16} />
                               Edit
                             </button>
-                            <button
-                              onClick={() => {
-                                if (
-                                  confirm(
-                                    "Are you sure you want to delete this project? This action cannot be undone."
-                                  )
-                                ) {
-                                  onDeleteProject(project.id);
-                                }
-                              }}
-                              className="px-4 py-2.5 border-2 border-red-200 text-red-600 hover:border-red-600 hover:bg-red-600 hover:text-white transition-all flex items-center gap-2 rounded-md"
+	                            <button
+	                              onClick={() => handleDeleteClick(project)}
+	                              disabled={deletingProjectIds.has(project.id)}
+	                              className="px-4 py-2.5 border-2 border-red-200 text-red-600 hover:border-red-600 hover:bg-red-600 hover:text-white transition-all flex items-center gap-2 rounded-md disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white disabled:hover:text-red-600"
                               style={{
                                 fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif",
                                 fontSize: '14px'
@@ -1025,6 +1692,48 @@ export function AdminDashboard({
                         rows={6}
                         className="text-base"
                       />
+                    </div>
+
+                    <div className="rounded-xl border-2 border-gray-200 bg-white p-4 sm:p-5">
+                      <div className="mb-5">
+                        <Label className="text-sm font-semibold">Hero Stats</Label>
+                        <p className="mt-1 text-xs leading-relaxed text-gray-500">
+                          These four items appear directly under the hero image.
+                        </p>
+                      </div>
+
+                      <div className="grid gap-4 md:grid-cols-2">
+                        {Array.from({ length: 4 }, (_, index) => {
+                          const stat = pageSettings.heroStats?.[index] || DEFAULT_HERO_STATS[index];
+
+                          return (
+                            <div key={`hero-stat-${index}`} className="space-y-3 rounded-lg border border-gray-200 p-4">
+                              <Label htmlFor={`hero-stat-value-${index}`} className="text-xs font-semibold text-gray-600">
+                                Stat {index + 1} number
+                              </Label>
+                              <Input
+                                id={`hero-stat-value-${index}`}
+                                value={stat.value}
+                                onChange={(e) => updateHeroStat(index, "value", e.target.value)}
+                                placeholder="10+ years"
+                                className="text-base"
+                              />
+
+                              <Label htmlFor={`hero-stat-label-${index}`} className="text-xs font-semibold text-gray-600">
+                                Stat {index + 1} description
+                              </Label>
+                              <Textarea
+                                id={`hero-stat-label-${index}`}
+                                value={stat.label}
+                                onChange={(e) => updateHeroStat(index, "label", e.target.value)}
+                                placeholder="Short description"
+                                rows={3}
+                                className="text-base"
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 </div>

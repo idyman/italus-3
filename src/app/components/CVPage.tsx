@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { motion } from "motion/react";
 import type { PageSettings } from "../App";
 import { AlertCircle, ArrowLeft } from "lucide-react";
@@ -13,16 +12,6 @@ const EASE_OUT = [0.22, 0.61, 0.36, 1] as const;
 export function CVPage({ pageSettings, onBack }: CVPageProps) {
   const cvUrl = pageSettings.cvUrl;
 
-  // Open the CV in a new tab once when this view mounts, then bounce back.
-  // Doing this in useEffect (not render) avoids double-firing during React's
-  // concurrent rendering and makes the navigation predictable.
-  useEffect(() => {
-    if (!cvUrl) return;
-    window.open(cvUrl, "_blank", "noopener,noreferrer");
-    const timer = setTimeout(onBack, 500);
-    return () => clearTimeout(timer);
-  }, [cvUrl, onBack]);
-
   return (
     <div className="min-h-screen bg-white">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-12">
@@ -31,7 +20,7 @@ export function CVPage({ pageSettings, onBack }: CVPageProps) {
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.35, ease: EASE_OUT }}
           onClick={onBack}
-          className="mb-6 flex items-center gap-2 text-gray-600 hover:text-black transition-colors duration-200"
+          className="liquid-glass-button liquid-glass-button-dark mb-6 flex items-center gap-2 rounded-full px-4 py-2 text-sm transition-all duration-200"
         >
           <ArrowLeft className="w-5 h-5" />
           Back to Portfolio
@@ -47,21 +36,20 @@ export function CVPage({ pageSettings, onBack }: CVPageProps) {
             <AlertCircle className="w-8 h-8 text-blue-600 flex-shrink-0 mt-1" />
             <div>
               <h2 className="text-2xl font-bold mb-4 text-blue-900">
-                {cvUrl ? "Opening CV..." : "CV Not Available"}
+                {cvUrl ? "Download CV" : "CV Not Available"}
               </h2>
 
               {cvUrl ? (
                 <>
                   <p className="text-gray-700 mb-4">
-                    Your CV is opening in a new tab. If it doesn't open automatically, click the link below:
+                    Download the current CV as a PDF.
                   </p>
                   <a
                     href={cvUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-block px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 hover:-translate-y-0.5 transition-all duration-200"
+                    download="Itamar-Yannai-CV.pdf"
+                    className="liquid-glass-button liquid-glass-button-dark inline-block rounded-full px-6 py-3 transition-all duration-200"
                   >
-                    Open CV
+                    Download CV PDF
                   </a>
                 </>
               ) : (
