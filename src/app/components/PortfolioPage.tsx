@@ -1091,14 +1091,15 @@ export function PortfolioPage({
       <BrandsSection />
 
       {/* Quote Section */}
-      <section className="px-4 sm:px-6 py-16 sm:py-24 bg-[var(--idy-band)]">
-        <div className="max-w-4xl mx-auto">
+      <section className="idy bg-[var(--idy-band)] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
+        <div className="idy-cols">
+          <span aria-hidden="true" />
           <motion.blockquote
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
-            className="text-center"
+            className="m-0 max-w-[46ch] text-left"
           >
             <p
               className="mb-6 sm:mb-8 leading-relaxed whitespace-pre-wrap"
