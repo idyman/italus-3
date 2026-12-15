@@ -1187,7 +1187,7 @@ export function PortfolioPage({
           <p className="px-5 pb-24 text-[15px] text-[var(--idy-mid)] sm:px-8 lg:px-12">{ctaText.noProjects}</p>
         ) : (
           <>
-            <ol className="m-0 list-none p-0">
+            <ol className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-12 px-5 pb-20 sm:grid-cols-2 sm:px-8 lg:grid-cols-3 lg:gap-x-8 lg:gap-y-16 lg:px-12">
               {visibleProjects.filter(hasProjectMedia).map((project) => {
                 const tags = projectTags(project).slice(0, 2).map((tag) => getLocalizedTag(tag, selectedLanguage));
                 const mockups = project.mockups?.slice(0, 3) ?? [];
@@ -1205,11 +1205,7 @@ export function PortfolioPage({
                       className="idy-work group block text-[var(--idy-ink)] no-underline outline-none"
                       aria-label={`${title}${client && client !== title ? `, ${client}` : ""}`}
                     >
-                      <div
-                        className={`idy-frame idy-reveal w-full ${
-                          project.gridSize === "large" ? "h-[100svh]" : "h-[min(82svh,62vw)] min-h-[300px]"
-                        }`}
-                      >
+                      <div className="idy-frame idy-reveal aspect-[4/3] w-full">
                         {mockups.length > 0 ? (
                           <div className="idy-zoom h-full w-full bg-[var(--idy-band)]">
                             <WorkMockupPreview project={project} mockups={mockups} />
@@ -1236,17 +1232,16 @@ export function PortfolioPage({
                           />
                         )}
                       </div>
-                      <div className="idy-cols px-5 pb-14 pt-5 sm:px-8 sm:pb-20 lg:px-12">
-                        <p className="idy-label">{client && client !== title ? client : tags[0] || ""}</p>
-                        <div className="flex flex-wrap items-baseline justify-between gap-x-10 gap-y-1">
-                          <h3
-                            className="font-bold transition-opacity duration-300 group-hover:opacity-60"
-                            style={{ fontSize: "clamp(22px, 2.4vw, 34px)", lineHeight: 1.1, letterSpacing: "-0.015em" }}
-                          >
-                            {title}
-                          </h3>
-                          {tags.length > 0 && <p className="text-[13px] text-[var(--idy-mid)]">{tags.join(" / ")}</p>}
-                        </div>
+                      <div className="pt-4">
+                        <h3
+                          className="font-bold transition-opacity duration-300 group-hover:opacity-60"
+                          style={{ fontSize: "clamp(18px, 1.5vw, 22px)", lineHeight: 1.2, letterSpacing: "-0.01em", textWrap: "balance" }}
+                        >
+                          {title}
+                        </h3>
+                        <p className="mt-1 text-[13px] leading-5 text-[var(--idy-mid)]">
+                          {[client && client !== title ? client : "", tags.join(" / ")].filter(Boolean).join(", ")}
+                        </p>
                       </div>
                     </a>
                   </li>
