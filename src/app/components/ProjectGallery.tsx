@@ -37,7 +37,7 @@ export function useImageRatios(urls: string[]) {
   return ratios;
 }
 
-function useNarrow() {
+export function useNarrow() {
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 639px)");
