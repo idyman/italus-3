@@ -45,22 +45,22 @@ export function BrandsSection() {
         <span />
       </div>
 
-      <div className="idy-marquee border-y border-dotted border-[var(--idy-mid)]">
+      <div className="idy-marquee">
         <ul className="idy-marquee-track m-0 flex w-max list-none items-center p-0">
           {loop.map((brand, index) => (
             <li
               key={`${brand.name}-${index}`}
               aria-hidden={index >= BRAND_LOGOS.length ? true : undefined}
-              className="group flex h-24 w-40 shrink-0 items-center justify-center border-r border-dotted border-[var(--idy-mid)] px-6 sm:h-28 sm:w-52"
+              className="flex h-24 w-40 shrink-0 items-center justify-center px-6 sm:h-28 sm:w-52"
             >
               <img
                 src={brand.url}
                 alt={index >= BRAND_LOGOS.length ? "" : brand.name}
                 title={brand.name}
-                loading="lazy"
+                loading="eager"
                 decoding="async"
-                // One-colour row that fits the page palette; the logo's own colours return on hover
-                className="max-h-[62%] max-w-full object-contain opacity-80 mix-blend-multiply grayscale transition duration-300 group-hover:opacity-100 group-hover:grayscale-0"
+                draggable={false}
+                className="max-h-[62%] max-w-full select-none object-contain"
               />
             </li>
           ))}

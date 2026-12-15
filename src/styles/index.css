@@ -1227,16 +1227,23 @@ img {
   }
 }
 
-/* Brands row: logos glide right to left in an endless loop, pausing on hover.
-   Without motion it becomes a row you can scroll sideways. */
-.idy-marquee { overflow-x: auto; scrollbar-width: none; }
+/* Brands row: logos glide right to left in an endless loop, in their own colours.
+   Edges fade out so logos slide in and out softly. Without motion it becomes a row you can scroll sideways. */
+.idy-marquee {
+  overflow-x: auto; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+}
 .idy-marquee::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .idy-marquee { overflow: hidden; }
-  .idy-marquee-track { animation: idy-marquee 60s linear infinite; }
-  .idy-marquee:hover .idy-marquee-track { animation-play-state: paused; }
+  .idy-marquee-track {
+    animation: idy-marquee 90s linear infinite;
+    will-change: transform;
+    backface-visibility: hidden;
+  }
 }
 @keyframes idy-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
 }
