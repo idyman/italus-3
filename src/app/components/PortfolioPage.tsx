@@ -1099,12 +1099,15 @@ export function PortfolioPage({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
-            className="m-0 max-w-[46ch] text-left"
+            className="m-0 text-left"
           >
             <p
               className="mb-6 sm:mb-8 leading-relaxed whitespace-pre-wrap"
               style={{
                 fontFamily: "var(--idy-font)",
+                // Measure set in em so the line length follows the quote's own size
+                maxWidth: '26em',
+                textWrap: 'pretty',
                 fontSize: 'clamp(24px, 3.5vw, 38px)',
                 fontWeight: 400,
                 letterSpacing: '-0.02em',
