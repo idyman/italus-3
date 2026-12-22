@@ -179,11 +179,21 @@ export function ProjectDetailPage({ project, onBack, onNavigate, onContactClick,
             All work
           </button>
           <p className="hidden truncate text-[13px] text-[var(--idy-mid)] sm:block">{title}</p>
-          {projectUrl ? (
-            <a href={projectUrl} target="_blank" rel="noopener noreferrer" className="idy-link text-[15px]">
-              Open project
-              <ExternalLink size={13} aria-hidden="true" />
-            </a>
+          {projectUrl || project.brandGuideUrl ? (
+            <span className="flex items-center gap-5">
+              {project.brandGuideUrl && (
+                <a href={project.brandGuideUrl} target="_blank" rel="noopener noreferrer" className="idy-link text-[15px]">
+                  Brand guidelines
+                  <ExternalLink size={13} aria-hidden="true" />
+                </a>
+              )}
+              {projectUrl && (
+                <a href={projectUrl} target="_blank" rel="noopener noreferrer" className="idy-link text-[15px]">
+                  Open project
+                  <ExternalLink size={13} aria-hidden="true" />
+                </a>
+              )}
+            </span>
           ) : (
             <span className="w-16" aria-hidden="true" />
           )}

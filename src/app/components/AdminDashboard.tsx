@@ -255,6 +255,7 @@ export function AdminDashboard({
     motion: [] as MotionItem[],
     mockups: [] as MockupItem[],
     caseStudy: undefined as CaseStudy | undefined,
+    brandGuideUrl: "",
   });
 
   // Project handlers
@@ -299,6 +300,7 @@ export function AdminDashboard({
       motion: projectFormData.motion,
       mockups: projectFormData.mockups,
       caseStudy: projectFormData.caseStudy,
+      brandGuideUrl: projectFormData.brandGuideUrl.trim() || undefined,
     };
 
     saveInFlightRef.current = true;
@@ -478,6 +480,7 @@ Live page: ${indexUrl}`,
       motion: project.motion || [],
       mockups: project.mockups || [],
       caseStudy: project.caseStudy || undefined,
+      brandGuideUrl: project.brandGuideUrl || "",
     });
     setIsFormOpen(true);
     window.setTimeout(() => {
@@ -504,6 +507,7 @@ Live page: ${indexUrl}`,
       motion: [],
       mockups: [],
       caseStudy: undefined,
+      brandGuideUrl: "",
     });
     setEditingProject(null);
     setIsFormOpen(false);
@@ -987,6 +991,19 @@ Live page: ${indexUrl}`,
                             setProjectFormData({ ...projectFormData, link: e.target.value })
                           }
                           placeholder="https://project-url.com"
+                          className="text-base"
+                        />
+                      </div>
+
+                      <div>
+                        <Label htmlFor="brandGuideUrl" className="text-sm font-semibold mb-2 block">Brand Guidelines Link (Optional)</Label>
+                        <Input
+                          id="brandGuideUrl"
+                          value={projectFormData.brandGuideUrl}
+                          onChange={(e) =>
+                            setProjectFormData({ ...projectFormData, brandGuideUrl: e.target.value })
+                          }
+                          placeholder="Filled in by Brandkit's Publish to Italus"
                           className="text-base"
                         />
                       </div>
