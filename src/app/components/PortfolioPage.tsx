@@ -1092,8 +1092,8 @@ export function PortfolioPage({
 
       {/* Quote Section */}
       <section className="idy bg-[var(--idy-band)] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
-        <div className="idy-cols">
-          <span aria-hidden="true" />
+        {/* Starts on the page's left margin, not on the Works titles column */}
+        <div>
           <motion.blockquote
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
