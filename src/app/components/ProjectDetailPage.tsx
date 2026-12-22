@@ -173,9 +173,9 @@ export function ProjectDetailPage({ project, onBack, onNavigate, onContactClick,
 
       {/* Top bar: plain text links on white */}
       <header className="sticky top-0 z-30 border-b border-dotted border-[var(--idy-mid)] bg-white">
-        <div className="flex h-14 items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
-          <button type="button" onClick={onBack} className="idy-link text-[15px]">
-            <ArrowLeft size={15} aria-hidden="true" />
+        <div className="flex h-16 items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
+          <button type="button" onClick={onBack} className="idy-link items-center gap-2 text-[19px] font-semibold sm:text-[21px]">
+            <ArrowLeft size={20} strokeWidth={2.25} aria-hidden="true" />
             All work
           </button>
           <p className="hidden truncate text-[13px] text-[var(--idy-mid)] sm:block">{title}</p>
@@ -203,8 +203,8 @@ export function ProjectDetailPage({ project, onBack, onNavigate, onContactClick,
       {/* Hero: first image fills the screen */}
       {(project.previewVideoUrl || project.images?.[0]?.url || heroLogo) && (
         <div
-          style={heroIsContain && heroRatio ? { aspectRatio: String(heroRatio), maxHeight: "calc(100svh - 3.5rem)" } : undefined}
-          className={`idy-frame w-full ${heroIsContain ? "bg-[var(--idy-band)]" : "h-[calc(100svh-3.5rem)]"} ${
+          style={heroIsContain && heroRatio ? { aspectRatio: String(heroRatio), maxHeight: "calc(100svh - 4rem)" } : undefined}
+          className={`idy-frame w-full ${heroIsContain ? "bg-[var(--idy-band)]" : "h-[calc(100svh-4rem)]"} ${
             !project.previewVideoUrl && project.images?.length ? "cursor-zoom-in" : ""
           }`}
           onClick={() => {
