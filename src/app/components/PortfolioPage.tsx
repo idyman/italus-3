@@ -1091,9 +1091,11 @@ export function PortfolioPage({
       <BrandsSection />
 
       {/* Quote Section */}
-      <section className="idy bg-[var(--idy-band)] px-5 py-16 sm:px-8 sm:py-24 lg:px-12">
-        {/* Starts on the page's left margin, not on the Works titles column */}
-        <div>
+      <section className="idy bg-[var(--idy-band)] px-5 py-16 sm:px-8 sm:py-24 lg:px-6">
+        {/* On desktop the quote lines up with the stem of the "I" in the hero's "Italus." title:
+            same centred max-w-7xl column and side padding as the hero, plus the I's side bearing
+            (about 0.06em of the title's clamp(80px, 20vw, 204px) size). */}
+        <div className="lg:mx-auto lg:max-w-7xl lg:pl-[calc(clamp(80px,20vw,204px)*0.06)]">
           <motion.blockquote
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -1104,14 +1106,14 @@ export function PortfolioPage({
             <p
               className="mb-6 sm:mb-8 leading-relaxed whitespace-pre-wrap"
               style={{
-                fontFamily: "var(--idy-font)",
+                fontFamily: "'DM Serif Display', Georgia, serif",
                 // Measure set in em so the line length follows the quote's own size
                 maxWidth: '26em',
                 textWrap: 'pretty',
                 fontSize: 'clamp(24px, 3.5vw, 38px)',
                 fontWeight: 400,
-                letterSpacing: '-0.02em',
-                lineHeight: 1.25,
+                letterSpacing: '-0.01em',
+                lineHeight: 1.2,
               }}
             >
               {quoteText}
