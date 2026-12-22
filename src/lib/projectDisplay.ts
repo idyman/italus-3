@@ -45,3 +45,8 @@ export function projectTopics(project: { title?: string; tags?: unknown; link?: 
   const text = [...projectTags(project), project.title || "", (project.link || "").split("/").pop() || ""].join(" | ").replace(/-/g, " ");
   return WORK_TOPICS.filter((topic) => topic.match.test(text)).map((topic) => topic.id);
 }
+
+// A title typed in the admin shows exactly as typed; imported titles get tidied by displayTitle
+export function projectTitle(project: { title: string; adminSaved?: boolean }) {
+  return project.adminSaved ? (project.title || "").trim() : displayTitle(project.title);
+}

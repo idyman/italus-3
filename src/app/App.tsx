@@ -110,6 +110,7 @@ export interface Project {
   mockups?: MockupItem[]; // Optional mockup section
   caseStudy?: CaseStudy; // Optional case study section
   brandGuideUrl?: string; // Brand guidelines published from Brandkit
+  adminSaved?: boolean; // Saved in the admin at least once: its media is curated, never refilled. Read-only.
 }
 
 export interface CVPersonalInfo {
@@ -232,6 +233,8 @@ const LEGACY_BY_POST_ID = new Map(
 );
 
 function withArchivedMedia(project: Project): Project {
+  // Saved in the admin: what was saved is what shows, so removed images stay removed
+  if (project.adminSaved) return project;
   return withTumblrPost(withLegacyMedia(project), legacyPostId(project));
 }
 
@@ -843,7 +846,10 @@ export default function App() {
     const coveredTitles = new Set(shown.filter((project) => !project.link).map((project) => project.title.trim().toLowerCase()));
     const tumblrProjects = newProjectsFromTumblr(coveredPostIds, coveredTitles).filter((project) => !deletedProjectIdSet.has(project.id));
 
-    return sortProjectsByDisplayOrder([...generatedProjects, ...visibleStaticProjects, ...editableProjects, ...migratedProjects, ...tumblrProjects]);
+    // A generated project that has been saved in the admin lives in Firebase now; its local copy is stale
+    const firebaseIds = new Set(projects.map((project) => project.id));
+    const localOnlyGenerated = generatedProjects.filter((project) => !firebaseIds.has(project.id) && !deletedProjectIdSet.has(project.id));
+    return sortProjectsByDisplayOrder([...localOnlyGenerated, ...visibleStaticProjects, ...editableProjects, ...migratedProjects, ...tumblrProjects]);
   }, [deletedProjectIds, generatedProjects, projects]);
 
   // Open the project named in the address once the list is ready

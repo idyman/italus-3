@@ -7,7 +7,7 @@ import type { MockupItem, Project, PageSettings } from "../App";
 import { getProjectTagClassName, getProjectTagStyle } from "./projectTagStyles";
 import { projectPath } from "../../lib/routes";
 import { BrandsSection } from "./BrandsSection";
-import { WORK_TOPICS, displayTitle, hasProjectMedia, projectTags, projectTopics, type WorkTopicId } from "../../lib/projectDisplay";
+import { WORK_TOPICS, displayTitle, hasProjectMedia, projectTitle, projectTags, projectTopics, type WorkTopicId } from "../../lib/projectDisplay";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -1185,7 +1185,7 @@ export function PortfolioPage({
               {visibleProjects.filter(hasProjectMedia).map((project) => {
                 const tags = projectTags(project).slice(0, 2).map((tag) => getLocalizedTag(tag, selectedLanguage));
                 const mockups = project.mockups?.slice(0, 3) ?? [];
-                const title = displayTitle(project.title);
+                const title = projectTitle(project);
                 const client = displayTitle(project.client || "");
                 return (
                   <li key={project.id}>
@@ -1258,7 +1258,7 @@ export function PortfolioPage({
                         }}
                         className="idy-work flex flex-wrap items-baseline justify-between gap-x-6 py-3 text-[15px] hover:opacity-60"
                       >
-                        <span className="font-bold">{displayTitle(project.title)}</span>
+                        <span className="font-bold">{projectTitle(project)}</span>
                         <span className="text-[13px] text-[var(--idy-mid)]">{displayTitle(project.client || "")}</span>
                       </a>
                     </li>
