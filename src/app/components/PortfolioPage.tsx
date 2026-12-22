@@ -2,7 +2,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
 import { IPhoneMockup } from "./iPhoneMockup";
 import { CalendarDays, Check, CheckSquare, ChevronLeft, ChevronRight, Clock3, Globe2, Grid3X3, PanelRight, Video } from "lucide-react";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { MockupItem, Project, PageSettings } from "../App";
 import { getProjectTagClassName, getProjectTagStyle } from "./projectTagStyles";
 import { projectPath } from "../../lib/routes";
@@ -347,50 +347,6 @@ function ProjectTitlePreview({ project }: { project: Project }) {
         </p>
       </div>
     </div>
-  );
-}
-
-const WORK_FRAME_RATIO = 4 / 3;
-
-/* Shows the whole image in the 4:3 frame. When the image has another ratio, the empty bands
-   repeat the image's own outermost pixels (its edge stretched outward), so they blend into it
-   instead of showing grey. Works on any image host: it needs only the image's size, no pixels. */
-function WorkPreviewImage({ src, className }: { src: string; className: string }) {
-  const [ratio, setRatio] = useState<number | null>(null);
-  const diff = ratio ? ratio / WORK_FRAME_RATIO : 1;
-  const wide = diff > 1.01;
-  const tall = diff < 0.99;
-  // Share of the frame each band covers, plus a hair of overlap so no seam shows
-  const band = wide ? (1 - 1 / diff) / 2 : tall ? (1 - diff) / 2 : 0;
-  const bandSize = `calc(${(band * 100).toFixed(3)}% + 1px)`;
-  const bg = `url("${src.replace(/"/g, "%22")}")`;
-  const bandStyle = (edge: "top" | "bottom" | "left" | "right"): React.CSSProperties => ({
-    position: "absolute",
-    [edge]: 0,
-    ...(wide ? { left: 0, right: 0, height: bandSize } : { top: 0, bottom: 0, width: bandSize }),
-    backgroundImage: bg,
-    backgroundRepeat: "no-repeat",
-    backgroundSize: wide ? "100% 20000%" : "20000% 100%",
-    backgroundPosition: edge,
-  });
-  return (
-    <>
-      {(wide || tall) &&
-        (wide ? (["top", "bottom"] as const) : (["left", "right"] as const)).map((edge) => (
-          <span key={edge} aria-hidden="true" className="idy-edge" style={bandStyle(edge)} />
-        ))}
-      <ImageWithFallback
-        src={src}
-        alt=""
-        className={`relative ${className}`}
-        loading="lazy"
-        decoding="async"
-        onLoad={(event) => {
-          const img = event.currentTarget;
-          if (img.naturalWidth && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight);
-        }}
-      />
-    </>
   );
 }
 
@@ -1269,9 +1225,12 @@ export function PortfolioPage({
                             decoding="async"
                           />
                         ) : (
-                          <WorkPreviewImage
+                          <ImageWithFallback
                             src={project.images[0].url}
+                            alt=""
                             className={getWorkImageClassName(project.imageFit)}
+                            loading="lazy"
+                            decoding="async"
                           />
                         )}
                       </div>
