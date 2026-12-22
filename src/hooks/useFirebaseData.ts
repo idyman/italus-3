@@ -94,6 +94,8 @@ function transformProject(docData: any, docId: string): Project {
     mockups: docData.mockups || [],
     caseStudy: docData.caseStudy || undefined,
     brandGuideUrl: typeof docData.brandGuideUrl === 'string' && docData.brandGuideUrl ? docData.brandGuideUrl : undefined,
+    // Only saves from the admin write createdAt; imported posts never had it
+    adminSaved: !!docData.createdAt,
   };
 }
 
@@ -227,7 +229,7 @@ export function useProjects() {
       const projectsRef = collection(db, 'projects');
       const docRef = await addDoc(projectsRef, dbData);
       
-      const newProject = transformProject(projectData, docRef.id);
+      const newProject = { ...transformProject(projectData, docRef.id), adminSaved: true };
       setProjects((currentProjects) => {
         const updatedProjects = [newProject, ...currentProjects];
         safeLocalStorageSet('projects', updatedProjects);
@@ -251,7 +253,7 @@ export function useProjects() {
       // on first save instead of failing because the doc doesn't exist yet.
       await setDoc(projectRef, { ...dbData, createdAt: serverTimestamp() }, { merge: true });
 
-      const updatedProject = transformProject(projectData, id);
+      const updatedProject = { ...transformProject(projectData, id), adminSaved: true };
       setProjects((currentProjects) => {
         const projectAlreadyLoaded = currentProjects.some((project) => project.id === id);
         const updatedProjects = projectAlreadyLoaded

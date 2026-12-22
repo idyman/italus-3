@@ -6,7 +6,7 @@ import { ArrowLeft, ExternalLink, X, ChevronLeft, ChevronRight } from "lucide-re
 import { useState, useEffect } from "react";
 import type { Project } from "../App";
 import { projectPath } from "../../lib/routes";
-import { displayTitle } from "../../lib/projectDisplay";
+import { displayTitle, projectTitle } from "../../lib/projectDisplay";
 import { ProjectGallery, useImageRatios } from "./ProjectGallery";
 
 // Shared motion curve — matches the site-wide ease used in App.tsx and PortfolioPage.
@@ -136,7 +136,7 @@ export function ProjectDetailPage({ project, onBack, onNavigate, onContactClick,
     : [];
   const projectUrl = normalizeProjectLink(project.link);
 
-  const title = displayTitle(project.title);
+  const title = projectTitle(project);
   const rawClient = project.client || project.caseStudy?.client || "";
   const client = /^https?:\/\//i.test(rawClient)
     ? displayTitle(rawClient.replace(/^https?:\/\/(www\.)?/i, "").split(/[./]/)[0].replace(/-/g, " "))
@@ -155,7 +155,7 @@ export function ProjectDetailPage({ project, onBack, onNavigate, onContactClick,
     .filter((line) => !/^(client|role|focus areas?|source category|archived from|original post)\b/i.test(line.trim()))
     .join("\n")
     .trim();
-  const nextTitle = nextProject ? displayTitle(nextProject.title) : "";
+  const nextTitle = nextProject ? projectTitle(nextProject) : "";
   const nextHero = nextProject?.images?.find((image) => image?.url)?.url || nextProject?.mockups?.[0]?.imageUrl;
   const meta = [
     ["Client", client],
