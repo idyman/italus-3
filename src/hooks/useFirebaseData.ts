@@ -94,6 +94,7 @@ function transformProject(docData: any, docId: string): Project {
     mockups: docData.mockups || [],
     caseStudy: docData.caseStudy || undefined,
     brandGuideUrl: typeof docData.brandGuideUrl === 'string' && docData.brandGuideUrl ? docData.brandGuideUrl : undefined,
+    previewImageUrl: typeof docData.previewImageUrl === 'string' && docData.previewImageUrl ? docData.previewImageUrl : undefined,
     // Only saves from the admin write createdAt; imported posts never had it
     adminSaved: !!docData.createdAt,
   };
@@ -128,6 +129,7 @@ function transformProjectToDb(project: Omit<Project, 'id'>): any {
     caseStudy: project.caseStudy ?? null,
     // Set by Brandkit's Publish to Italus; kept when the project is saved in the admin
     brandGuideUrl: project.brandGuideUrl ?? null,
+    previewImageUrl: project.previewImageUrl ?? null,
   });
 
   return {
