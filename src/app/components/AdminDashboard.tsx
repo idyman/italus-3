@@ -21,6 +21,7 @@ import { CaseStudyManager } from "./admin/CaseStudyManager";
 import { CVUploader } from "./admin/CVUploader";
 import { BrandCaseStudyGenerator } from "./BrandCaseStudyGenerator";
 import { FirebaseVideoUploader } from "./admin/FirebaseVideoUploader";
+import { FirebaseImageUploader } from "./admin/FirebaseImageUploader";
 import { toast } from "sonner";
 import { getProjectTagClassName, getProjectTagStyle } from "./projectTagStyles";
 import { uploadFileToPath } from "../../lib/uploadFile";
@@ -256,6 +257,7 @@ export function AdminDashboard({
     mockups: [] as MockupItem[],
     caseStudy: undefined as CaseStudy | undefined,
     brandGuideUrl: "",
+    previewImageUrl: "",
   });
 
   // Project handlers
@@ -301,6 +303,7 @@ export function AdminDashboard({
       mockups: projectFormData.mockups,
       caseStudy: projectFormData.caseStudy,
       brandGuideUrl: projectFormData.brandGuideUrl.trim() || undefined,
+      previewImageUrl: projectFormData.previewImageUrl.trim() || undefined,
     };
 
     saveInFlightRef.current = true;
@@ -481,6 +484,7 @@ Live page: ${indexUrl}`,
       mockups: project.mockups || [],
       caseStudy: project.caseStudy || undefined,
       brandGuideUrl: project.brandGuideUrl || "",
+      previewImageUrl: project.previewImageUrl || "",
     });
     setIsFormOpen(true);
     window.setTimeout(() => {
@@ -508,6 +512,7 @@ Live page: ${indexUrl}`,
       mockups: [],
       caseStudy: undefined,
       brandGuideUrl: "",
+      previewImageUrl: "",
     });
     setEditingProject(null);
     setIsFormOpen(false);
@@ -1092,6 +1097,26 @@ Live page: ${indexUrl}`,
                             console.log('✅ [AdminDashboard] State update called');
                           }}
                         />
+                      </div>
+
+                      <div>
+                        <Label className="text-sm font-semibold mb-3 block">
+                          Works Grid Preview Image (Optional)
+                        </Label>
+                        <FirebaseImageUploader
+                          value={projectFormData.previewImageUrl}
+                          onChange={(previewImageUrl) =>
+                            setProjectFormData((current) => ({ ...current, previewImageUrl }))
+                          }
+                          folder="projects"
+                          previewClassName="aspect-[4/3] w-full max-w-sm"
+                          previewObjectFit="cover"
+                          previewAlt="Works grid preview"
+                          disabled={isSavingProject}
+                        />
+                        <p className="mt-2 text-xs text-gray-500">
+                          Use 4:3, 1600 × 1200 px (JPG or WebP). Shown only on the Works grid, filling the frame. Leave empty to use the first project image. The project page is not affected.
+                        </p>
                       </div>
 
                       <div>

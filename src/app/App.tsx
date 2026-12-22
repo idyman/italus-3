@@ -110,6 +110,7 @@ export interface Project {
   mockups?: MockupItem[]; // Optional mockup section
   caseStudy?: CaseStudy; // Optional case study section
   brandGuideUrl?: string; // Brand guidelines published from Brandkit
+  previewImageUrl?: string; // Works grid preview only (4:3, 1600 x 1200). Falls back to the first image.
   adminSaved?: boolean; // Saved in the admin at least once: its media is curated, never refilled. Read-only.
 }
 
