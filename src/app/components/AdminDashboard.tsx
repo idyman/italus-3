@@ -1101,7 +1101,7 @@ Live page: ${indexUrl}`,
 
                       <div>
                         <Label className="text-sm font-semibold mb-3 block">
-                          Works Grid Preview Image (Optional)
+                          Cover Image (Optional)
                         </Label>
                         <FirebaseImageUploader
                           value={projectFormData.previewImageUrl}
@@ -1115,7 +1115,7 @@ Live page: ${indexUrl}`,
                           disabled={isSavingProject}
                         />
                         <p className="mt-2 text-xs text-gray-500">
-                          Use 4:3, 1600 × 1200 px (JPG or WebP). Shown only on the Works grid, filling the frame. Leave empty to use the first project image. The project page is not affected.
+                          Use 4:3, 1600 × 1200 px (JPG or WebP), with the logo kept inside the middle half. Shown on the Works grid and as the hero of the project page; the project images all follow below it. Leave empty to use the first project image.
                         </p>
                       </div>
 

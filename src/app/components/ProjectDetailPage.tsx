@@ -141,7 +141,9 @@ export function ProjectDetailPage({ project, onBack, onNavigate, onContactClick,
   const client = /^https?:\/\//i.test(rawClient)
     ? displayTitle(rawClient.replace(/^https?:\/\/(www\.)?/i, "").split(/[./]/)[0].replace(/-/g, " "))
     : displayTitle(rawClient);
-  const galleryImages = (project.images || []).slice(1).filter((image) => image?.url);
+  // A cover (4:3, the Works grid preview) leads the page when set; then every project image follows
+  const coverUrl = !project.previewVideoUrl ? project.previewImageUrl : undefined;
+  const galleryImages = (project.images || []).slice(coverUrl ? 0 : 1).filter((image) => image?.url);
   // The hero always fills the screen; the gallery below shows every image uncropped
   const heroUrl = project.images?.[0]?.url;
   const heroRatios = useImageRatios(heroUrl ? [heroUrl] : []);
@@ -200,8 +202,24 @@ export function ProjectDetailPage({ project, onBack, onNavigate, onContactClick,
         </div>
       </header>
 
+      {/* Hero: the cover when set. Full screen from sm up; on phones it keeps its 4:3 shape, never cropped */}
+      {coverUrl ? (
+        <div className="idy-frame aspect-[4/3] w-full sm:aspect-auto sm:h-[calc(100svh-4rem)]">
+          <motion.img
+            src={coverUrl}
+            alt={title}
+            initial={{ scale: 1.06, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 1.1, ease: EASE_OUT }}
+            className="!object-cover object-center"
+            loading="eager"
+            fetchPriority="high"
+          />
+        </div>
+      ) : null}
+
       {/* Hero: first image fills the screen */}
-      {(project.previewVideoUrl || project.images?.[0]?.url || heroLogo) && (
+      {!coverUrl && (project.previewVideoUrl || project.images?.[0]?.url || heroLogo) && (
         <div
           style={heroIsContain && heroRatio ? { aspectRatio: String(heroRatio), maxHeight: "calc(100svh - 4rem)" } : undefined}
           className={`idy-frame w-full ${heroIsContain ? "bg-[var(--idy-band)]" : "h-[calc(100svh-4rem)]"} ${
@@ -284,7 +302,7 @@ export function ProjectDetailPage({ project, onBack, onNavigate, onContactClick,
       {/* The work: rows fitted to the screen, nothing cropped */}
       {galleryImages.length > 0 && (
         <section aria-label="Project images">
-          <ProjectGallery images={galleryImages} title={title} firstIndex={1} onOpen={setFullscreenIndex} />
+          <ProjectGallery images={galleryImages} title={title} firstIndex={coverUrl ? 0 : 1} onOpen={setFullscreenIndex} />
         </section>
       )}
 
