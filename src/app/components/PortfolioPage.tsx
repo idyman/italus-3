@@ -404,17 +404,9 @@ function getWorkMediaLayout(project: Project) {
   return "aspect-video";
 }
 
-function getWorkImageClassName(imageFit?: string) {
-  const baseClasses = "h-full w-full object-cover";
-
-  switch (imageFit) {
-    case "cover-top":
-      return `${baseClasses} object-top`;
-    case "cover-bottom":
-      return `${baseClasses} object-bottom`;
-    default:
-      return `${baseClasses} object-center`;
-  }
+// Works grid previews are never cropped: the whole image fits the 4:3 frame
+function getWorkImageClassName(_imageFit?: string) {
+  return "h-full w-full object-contain object-center";
 }
 
 function monthLabel(date: Date) {
