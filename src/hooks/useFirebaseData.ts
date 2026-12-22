@@ -93,6 +93,7 @@ function transformProject(docData: any, docId: string): Project {
     motion: docData.motion || [],
     mockups: docData.mockups || [],
     caseStudy: docData.caseStudy || undefined,
+    brandGuideUrl: typeof docData.brandGuideUrl === 'string' && docData.brandGuideUrl ? docData.brandGuideUrl : undefined,
   };
 }
 
@@ -123,6 +124,8 @@ function transformProjectToDb(project: Omit<Project, 'id'>): any {
       title: m.title ?? null,
     })),
     caseStudy: project.caseStudy ?? null,
+    // Set by Brandkit's Publish to Italus; kept when the project is saved in the admin
+    brandGuideUrl: project.brandGuideUrl ?? null,
   });
 
   return {

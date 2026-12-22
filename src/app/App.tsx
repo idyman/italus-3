@@ -109,6 +109,7 @@ export interface Project {
   motion?: MotionItem[]; // Optional motion section
   mockups?: MockupItem[]; // Optional mockup section
   caseStudy?: CaseStudy; // Optional case study section
+  brandGuideUrl?: string; // Brand guidelines published from Brandkit
 }
 
 export interface CVPersonalInfo {
